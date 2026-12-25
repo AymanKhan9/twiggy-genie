@@ -20,6 +20,7 @@
     "@ai-sdk/react": "^4.0.216",
     "@modelcontextprotocol/client": "^2.6.0",
     "@modelcontextprotocol/server": "^2.6.0",
+    "@vercel/functions": "^4.0.8",
     "ai": "^7.1.20",
     "better-auth": "^1.7.32",
     "next": "^16.5.3",

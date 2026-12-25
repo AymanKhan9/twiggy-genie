@@ -18,6 +18,7 @@ export const maxDuration = 120;
 const HISTORY = 12;
 const MAX_STEPS = 8;
 const CHAT_TOKEN_MINUTES = 10;
+const MODEL_TIMEOUT = { totalMs: 60_000, chunkMs: 10_000 };
 
 const endsTurn = new Set(["add_to_cart", "preview_order"]);
 
@@ -86,6 +87,7 @@ export const POST = route(async (request) => {
         model,
         maxRetries: 0,
         abortSignal: request.signal,
+        timeout: MODEL_TIMEOUT,
         instructions: instructions(profile, cart, usuals, dishesShownIn(lastReply), hinglish),
         messages: messages.map((message) => ({ role: message.role, content: textOf(message) || "(no text)" })),
         tools: agentTools,

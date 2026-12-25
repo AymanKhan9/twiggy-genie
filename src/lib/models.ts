@@ -2,17 +2,18 @@ import type { LanguageModelV4, LanguageModelV4CallOptions } from "@ai-sdk/provid
 import { createGoogle } from "@ai-sdk/google";
 import { createGroq } from "@ai-sdk/groq";
 
-const RESPONSE_TIMEOUT_MS = 12_000;
-const COOLDOWN_MS = 60_000;
+const RESPONSE_TIMEOUT_MS = 8_000;
+const COOLDOWN_MS = 30_000;
 
 const google = createGoogle({ apiKey: process.env.GEMINI_API_KEY });
 const groq = createGroq({ apiKey: process.env.GROQ_API_KEY });
 
 const defaultModels = (): LanguageModelV4[] => [
   google("gemini-3.5-flash-lite"),
-  google("gemini-4-hydrogen"),
-  google("gemini-3.8-flash"),
   google("gemini-3.1-flash-lite"),
+  google("gemini-3.6-flash"),
+  google("gemini-3-flash-preview"),
+  google("gemini-4-hydrogen"),
   groq("openai/gpt-oss-120b"),
 ];
 

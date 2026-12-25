@@ -19,6 +19,8 @@ const HISTORY = 12;
 const MAX_STEPS = 8;
 const CHAT_TOKEN_MINUTES = 10;
 
+const endsTurn = new Set(["add_to_cart", "preview_order"]);
+
 const chatInput = z.object({
   messages: z.array(z.object({ role: z.enum(["user", "assistant"]), parts: z.array(z.looseObject({ type: z.string() })) })).min(1).max(200),
 });
@@ -44,7 +46,7 @@ export const POST = route(async (request) => {
   const lastReply = messages.at(-2);
   const hinglish = isHinglish(userText);
   const mentioned = messages.filter((m) => m.role === "user").flatMap((m) => allergensMentioned(textOf(m)));
-  const token = await issueToken(profile.userId, CHAT_TOKEN_MINUTES, [...profile.allergens, ...mentioned]);
+  const token = await issueToken(profile.userId, CHAT_TOKEN_MINUTES, mentioned);
   const mcp = await createMCPClient({
     transport: {
       type: "http",
@@ -84,21 +86,23 @@ export const POST = route(async (request) => {
         model,
         maxRetries: 0,
         abortSignal: request.signal,
-        instructions: instructions(profile, cart, usuals, dishesShownIn(lastReply)),
+        instructions: instructions(profile, cart, usuals, dishesShownIn(lastReply), hinglish),
         messages: messages.map((message) => ({ role: message.role, content: textOf(message) || "(no text)" })),
         tools: agentTools,
         stopWhen: [
           isStepCount(MAX_STEPS),
-          ({ steps }) =>
-            (steps.at(-1)?.toolResults ?? []).some(
-              ({ toolName, output }) => toolName === "preview_order" && !(output as StructuredResult).isError,
-            ),
+          ({ steps }) => {
+            const results = steps.at(-1)?.toolResults ?? [];
+            const changesCart = results.some(({ toolName }) => endsTurn.has(toolName));
+            return changesCart && results.every(({ output }) => !(output as StructuredResult).isError);
+          },
         ],
         onError: () => {},
       });
 
       let failed = false;
       let spoke = false;
+      let cartChanged = false;
       let preview: Record<string, any> | undefined;
       const toolNames = new Map<string, string>();
       for await (const chunk of toUIMessageStream({ stream: result.stream, sendStart: false, sendFinish: false, sendReasoning: false })) {
@@ -110,11 +114,17 @@ export const POST = route(async (request) => {
         if (chunk.type === "text-delta") spoke = true;
         if (chunk.type === "tool-output-available") {
           const output = chunk.output as StructuredResult;
-          if (toolNames.get(chunk.toolCallId) === "preview_order") preview = output.isError ? undefined : output.structuredContent;
+          const toolName = toolNames.get(chunk.toolCallId);
+          if (toolName === "add_to_cart" && !output.isError) cartChanged = output.structuredContent!.items.length > 0;
+          if (toolName === "preview_order" && !output.isError) preview = output.structuredContent;
         }
         writer.write(chunk);
       }
 
+      if (cartChanged) {
+        const checked = await runTool("preview_order", {});
+        preview = checked.error ? undefined : checked;
+      }
       if (preview) {
         writeText(writer, previewText(preview as Parameters<typeof previewText>[0], hinglish));
       } else if (failed) {

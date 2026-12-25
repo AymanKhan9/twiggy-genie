@@ -15,7 +15,7 @@ create table if not exists profiles (
 create table if not exists mcp_tokens (
   token_hash text primary key,
   user_id text not null references profiles on delete cascade,
-  allergens text[] not null default '{}',
+  chat_allergens text[] not null default '{}',
   expires_at timestamptz not null
 );
 create index if not exists mcp_tokens_user on mcp_tokens (user_id);

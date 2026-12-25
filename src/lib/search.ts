@@ -1,6 +1,6 @@
 import { dishById, menuByRestaurant, restaurantById, restaurants, travelMinutes, type Dish, type Restaurant } from "./catalog";
 import { RuleError } from "./errors";
-import { blockersFor, parseAllergens, parseCity, type Profile } from "./profile";
+import { blockersFor, knownAllergens, parseAllergens, parseCity, type Profile } from "./profile";
 
 export type SearchInput = {
   query?: string;
@@ -15,6 +15,10 @@ export type SearchInput = {
   exclude_allergens?: string[];
   limit?: number;
 };
+
+const describedByFilters = new Set(
+  "veg vegetarian vegan jain nonveg eggetarian food dish meal order something some any good nice best spicy mild light hot sweet cheap quick fast healthy breakfast lunch dinner snack no not non without free less more with and or for from the a an under below".split(" "),
+);
 
 const DISHES_PER_RESTAURANT = 4;
 const ALTERNATIVES = 5;
@@ -71,7 +75,10 @@ export function searchRestaurants(profile: Profile, input: SearchInput) {
   const city = input.city ? parseCity(input.city) : profile.city;
   const maxPrice = input.max_price ?? profile.budget;
   const cuisine = input.cuisine?.toLowerCase();
-  const wanted = words(input.query ?? "");
+  const allergenWords = new Set(knownAllergens.flatMap((allergen) => allergen.split("_")));
+  const typed = words(input.query ?? "");
+  const negated = typed.some((word) => ["no", "without", "free"].includes(word));
+  const wanted = typed.filter((word) => !describedByFilters.has(word) && !(negated && allergenWords.has(word)));
   const diner = {
     ...profile,
     diet: input.veg_only && profile.diet !== "jain" ? ("veg" as const) : profile.diet,

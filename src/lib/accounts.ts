@@ -42,7 +42,7 @@ export async function issueToken(userId: string, ttlMinutes: number, chatAllerge
   const token = secretId("twg");
   await pool.query("delete from mcp_tokens where user_id = $1 and expires_at < now()", [userId]);
   await pool.query(
-    `insert into mcp_tokens (token_hash, user_id, allergens, expires_at)
+    `insert into mcp_tokens (token_hash, user_id, chat_allergens, expires_at)
      values ($1, $2, $3, now() + make_interval(mins => $4))`,
     [sha256(token), userId, chatAllergens, ttlMinutes],
   );
@@ -51,12 +51,14 @@ export async function issueToken(userId: string, ttlMinutes: number, chatAllerge
 
 export async function profileForToken(token: string): Promise<Profile | undefined> {
   const { rows } = await pool.query(
-    "select user_id, allergens from mcp_tokens where token_hash = $1 and expires_at > now()",
+    `select ${profileColumns}, chat_allergens as "chatAllergens"
+     from profiles join mcp_tokens using (user_id)
+     where token_hash = $1 and expires_at > now()`,
     [sha256(token)],
   );
-  const profile = rows[0] && (await getProfile(rows[0].user_id));
-  if (!profile) return undefined;
-  return { ...profile, allergens: [...new Set([...profile.allergens, ...rows[0].allergens])] };
+  if (!rows[0]) return undefined;
+  const { chatAllergens, ...profile } = rows[0];
+  return { ...profile, allergens: [...new Set([...profile.allergens, ...chatAllergens])] };
 }
 
 export async function createEvalUser(input: Omit<ProfileInput, "name">) {

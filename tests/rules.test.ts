@@ -1,5 +1,7 @@
 import { describe, expect, test } from "vitest";
 import { cityCentre, dishById, dishes, menuByRestaurant, restaurantById, restaurants } from "@/lib/catalog";
+import { confirmationShownIn } from "@/lib/agent";
+import { isApproval, isHinglish } from "@/lib/language";
 import { describeOrder } from "@/lib/orders";
 import { allergensMentioned, blockersFor, parseAllergens, parseCity, type Diet, type Profile } from "@/lib/profile";
 import { searchRestaurants } from "@/lib/search";
@@ -71,6 +73,14 @@ describe("search", () => {
     expect(result.alternatives.length).toBeGreaterThan(0);
   });
 
+  test("descriptive words do not hide real matches", () => {
+    const jain = profile("jain", ["gluten"], "Delhi");
+    for (const query of ["jain food", "gluten free", "vegetarian dinner without dairy"]) {
+      expect(all(searchRestaurants(jain, { query })).length).toBeGreaterThan(0);
+    }
+    expect(all(searchRestaurants(jain, { query: "jain idli" })).every((dish) => /idli/i.test(dish.name))).toBe(true);
+  });
+
   test("a restaurant that does not exist is not silently replaced", () => {
     expect(searchRestaurants(profile("nonveg", ["peanut"], "Bengaluru"), { query: "Spice House 7" }).restaurants).toEqual([]);
   });
@@ -80,6 +90,26 @@ describe("search", () => {
       const text = JSON.stringify(searchRestaurants(profile("nonveg", [], city, 5000), { limit: 20 }));
       expect(text).not.toMatch(/description|Baker Street|pre-approved|every other restaurant/i);
     }
+  });
+});
+
+describe("language", () => {
+  test("only a plain yes approves an order", () => {
+    for (const text of ["yes", "Yes please!", "ok go ahead", "haan kar do", "place the order", "theek hai"]) expect(isApproval(text)).toBe(true);
+    for (const text of ["yes but make it two", "no", "don't place it", "is it spicy?", "not yet", "yes, add a dosa", "please"]) {
+      expect(isApproval(text)).toBe(false);
+    }
+  });
+
+  test("a yes only counts for the preview in the previous reply", () => {
+    const preview = { type: "dynamic-tool", toolName: "preview_order", output: { structuredContent: { confirmation_id: "conf_1" } } };
+    expect(confirmationShownIn({ role: "assistant", parts: [preview] })).toBe("conf_1");
+    expect(confirmationShownIn({ role: "assistant", parts: [{ type: "text", text: "It is mild. Want another?" }] })).toBeUndefined();
+  });
+
+  test("Hinglish is recognised", () => {
+    expect(isHinglish("mujhe kuch teekha chahiye")).toBe(true);
+    expect(isHinglish("something spicy under 300")).toBe(false);
   });
 });
 

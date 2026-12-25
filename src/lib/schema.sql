@@ -1,0 +1,65 @@
+create table if not exists profiles (
+  user_id text primary key,
+  name text not null,
+  diet text not null check (diet in ('veg', 'jain', 'eggetarian', 'nonveg')),
+  allergens text[] not null default '{}',
+  city text not null,
+  area text not null,
+  address text not null,
+  lat double precision not null,
+  lng double precision not null,
+  budget integer not null check (budget > 0),
+  version integer not null default 1
+);
+
+create table if not exists mcp_tokens (
+  token_hash text primary key,
+  user_id text not null references profiles on delete cascade,
+  allergens text[] not null default '{}',
+  expires_at timestamptz not null
+);
+create index if not exists mcp_tokens_user on mcp_tokens (user_id);
+
+create table if not exists carts (
+  user_id text primary key references profiles on delete cascade,
+  restaurant_id text,
+  version integer not null default 1
+);
+
+create table if not exists cart_items (
+  user_id text not null references carts on delete cascade,
+  dish_id text not null,
+  quantity integer not null check (quantity between 1 and 99),
+  primary key (user_id, dish_id)
+);
+
+create table if not exists orders (
+  id text primary key,
+  user_id text not null references profiles on delete cascade,
+  restaurant_id text not null,
+  items jsonb not null,
+  address text not null,
+  total integer not null,
+  eta_minutes integer not null,
+  placed_at timestamptz not null default now(),
+  cancelled_at timestamptz
+);
+create index if not exists orders_user on orders (user_id, placed_at desc);
+
+create table if not exists confirmations (
+  id_hash text primary key,
+  user_id text not null references profiles on delete cascade,
+  stage integer not null check (stage in (1, 2)),
+  cart_version integer not null,
+  profile_version integer not null,
+  expires_at timestamptz not null,
+  used_at timestamptz,
+  order_id text unique references orders
+);
+create index if not exists confirmations_user on confirmations (user_id);
+
+create table if not exists rate_limits (
+  key text primary key,
+  window_start timestamptz not null default now(),
+  hits integer not null default 1
+);

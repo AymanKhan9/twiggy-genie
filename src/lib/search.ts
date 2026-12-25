@@ -114,10 +114,15 @@ export function searchRestaurants(profile: Profile, input: SearchInput) {
       .sort((a, b) => Number(b.is_open) - Number(a.is_open) || b.rating - a.rating);
 
   const inCuisine = (r: Restaurant) => !cuisine || words(r.cuisine).join(" ") === words(cuisine).join(" ");
-  const found = collect((dish, restaurant) => {
-    const fields = [dish.name, restaurant.name, restaurant.cuisine].map((field) => new Set(words(field)));
-    return inCuisine(restaurant) && fields.some((field) => wanted.every((word) => field.has(word)));
-  });
+  const covers = (field: string) => {
+    const present = new Set(words(field));
+    return wanted.every((word) => present.has(word));
+  };
+  const byDish = collect((dish, restaurant) => inCuisine(restaurant) && covers(dish.name));
+  const found =
+    byDish.length > 0
+      ? byDish
+      : collect((_, restaurant) => inCuisine(restaurant) && (covers(restaurant.name) || covers(restaurant.cuisine)));
 
   const orderable = found.filter((entry) => entry.is_open);
   const alternatives =

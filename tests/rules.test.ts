@@ -53,6 +53,14 @@ describe("diet and allergens", () => {
 });
 
 describe("search", () => {
+  test("a dish name beats a restaurant name", () => {
+    const { restaurants } = searchRestaurants(profile("veg", ["peanut"], "Bengaluru"), { query: "dosa" });
+    expect(all({ restaurants } as ReturnType<typeof searchRestaurants>).every((dish) => /dosa/i.test(dish.name))).toBe(true);
+    const named = searchRestaurants(profile("veg", ["peanut"], "Bengaluru"), { query: "Dosa Junction" }).restaurants;
+    expect(named.length).toBeGreaterThan(0);
+    expect(named.every(({ name }) => name.startsWith("Dosa Junction"))).toBe(true);
+  });
+
   const all = (result: ReturnType<typeof searchRestaurants>) => result.restaurants.flatMap((r) => r.matching_dishes);
 
   test("the example from the brief can be satisfied", () => {

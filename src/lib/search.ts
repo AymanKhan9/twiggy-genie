@@ -150,6 +150,7 @@ export function searchRestaurants(profile: Profile, input: SearchInput) {
     alternatives,
     applied_filters: {
       city,
+      cuisine: input.cuisine ?? null,
       diet: diner.diet,
       excluded_allergens: diner.allergens,
       max_price: maxPrice,

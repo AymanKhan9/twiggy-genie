@@ -133,6 +133,7 @@ export const tools = [
       alternatives: z.array(dishOutput.extend({ restaurant_id: z.string(), restaurant_name: z.string() })),
       applied_filters: z.object({
         city: z.string(),
+        cuisine: z.string().nullable(),
         diet: z.string(),
         excluded_allergens: allergens,
         max_price: z.number(),

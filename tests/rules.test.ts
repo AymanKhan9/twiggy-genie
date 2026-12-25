@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 import { cityCentre, dishById, dishes, menuByRestaurant, restaurantById, restaurants } from "@/lib/catalog";
-import { confirmationShownIn } from "@/lib/agent";
+import { confirmationShownIn, cuisineWasGuessed } from "@/lib/agent";
 import { isApproval, isHinglish } from "@/lib/language";
 import { describeOrder } from "@/lib/orders";
 import { allergensMentioned, blockersFor, parseAllergens, parseCity, type Diet, type Profile } from "@/lib/profile";
@@ -50,6 +50,13 @@ describe("diet and allergens", () => {
     expect(allergensMentioned("I am allergic to soy and tree nuts")).toEqual(["soy", "tree_nut"]);
     expect(allergensMentioned("I love peanuts")).toEqual([]);
   });
+});
+
+test("a cuisine only counts as named when the user said it", () => {
+  expect(cuisineWasGuessed("Healthy", ["jain food, gluten free"])).toBe(true);
+  expect(cuisineWasGuessed("Desserts", ["hi", "a dessert under 150"])).toBe(false);
+  expect(cuisineWasGuessed("South Indian", ["some south indian food"])).toBe(false);
+  expect(cuisineWasGuessed(undefined, ["anything"])).toBe(false);
 });
 
 describe("search", () => {

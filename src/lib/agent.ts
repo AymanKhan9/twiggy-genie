@@ -24,6 +24,12 @@ const toolOutputs = (message: ChatMessage | undefined) =>
       : [],
   );
 
+export function cuisineWasGuessed(cuisine: unknown, userTexts: string[]) {
+  if (typeof cuisine !== "string") return false;
+  const said = userTexts.join(" ").toLowerCase();
+  return !cuisine.toLowerCase().split(" ").some((word) => said.includes(word.replace(/s$/, "")));
+}
+
 export function confirmationShownIn(message: ChatMessage | undefined): string | undefined {
   const last = toolOutputs(message)
     .filter(({ tool }) => tool === "preview_order" || tool === "place_order")

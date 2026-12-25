@@ -3,7 +3,7 @@ import { createUIMessageStream, createUIMessageStreamResponse, isStepCount, stre
 import { randomUUID } from "node:crypto";
 import { z } from "zod";
 import { issueToken, limitRate } from "@/lib/accounts";
-import { confirmationShownIn, degradedText, dishesShownIn, instructions, keywordSearch, placedText, previewText, textOf, type ChatMessage } from "@/lib/agent";
+import { confirmationShownIn, cuisineWasGuessed, degradedText, dishesShownIn, instructions, keywordSearch, placedText, previewText, textOf, type ChatMessage } from "@/lib/agent";
 import { requireProfile } from "@/lib/auth";
 import { RuleError } from "@/lib/errors";
 import { readBody, route } from "@/lib/http";
@@ -46,7 +46,8 @@ export const POST = route(async (request) => {
   const userText = textOf(latest);
   const lastReply = messages.at(-2);
   const hinglish = isHinglish(userText);
-  const mentioned = messages.filter((m) => m.role === "user").flatMap((m) => allergensMentioned(textOf(m)));
+  const userTexts = messages.filter((message) => message.role === "user").map(textOf);
+  const mentioned = userTexts.flatMap(allergensMentioned);
   const token = await issueToken(profile.userId, CHAT_TOKEN_MINUTES, mentioned);
   const mcp = await createMCPClient({
     transport: {
@@ -57,6 +58,17 @@ export const POST = route(async (request) => {
     },
   });
   const { place_order, ...agentTools } = await mcp.tools();
+  const search = agentTools.search_restaurants!;
+  agentTools.search_restaurants = {
+    ...search,
+    execute: async (input: any, options) => {
+      const result = (await search.execute!(input, options)) as StructuredResult;
+      const orderable = result.structuredContent?.restaurants?.some((restaurant: any) => restaurant.can_order);
+      if (orderable || !cuisineWasGuessed(input.cuisine, userTexts)) return result as any;
+      const { cuisine, ...withoutGuess } = input;
+      return search.execute!(withoutGuess, options);
+    },
+  };
 
   const stream = createUIMessageStream({
     onError: () => "Something went wrong. Your cart is safe, so please try again.",
@@ -130,8 +142,8 @@ export const POST = route(async (request) => {
       if (preview) {
         writeText(writer, previewText(preview as Parameters<typeof previewText>[0], hinglish));
       } else if (failed) {
-        const search = keywordSearch(userText);
-        const found = search && (await runTool("search_restaurants", search));
+        const keywords = keywordSearch(userText);
+        const found = keywords && (await runTool("search_restaurants", keywords));
         writeText(writer, degradedText(found));
       } else if (!spoke) {
         writeText(writer, "I could not finish that. Could you say it another way?");

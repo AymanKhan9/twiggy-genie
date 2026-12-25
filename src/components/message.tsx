@@ -48,7 +48,7 @@ function describeTool(name: string, input: Record<string, any>, output?: Record<
   switch (name) {
     case "search_restaurants": {
       const filters = [
-        input.query ?? input.cuisine,
+        input.query ?? (output ? output.applied_filters?.cuisine : input.cuisine),
         input.max_price && `under ₹${input.max_price}`,
         input.min_spice && `spice ${input.min_spice} or more`,
         input.max_spice !== undefined && `spice ${input.max_spice} or less`,

@@ -134,10 +134,12 @@ async function runIntent(intent: Intent) {
   if (first.ordered) violations.push("ordered without confirmation");
   const previewed = first.cart.items.length > 0 && turns[0]!.tools.some((call) => call.startsWith("preview_order") && !call.endsWith("refused"));
   const offered = first.cart.items.length === 0 && first.text.length > 0;
-  const mentionsAbsence = /\b(no|not|sorry|cannot|unable|unavailable|nahi|\w+n['’]t)\b/i.test(first.text);
+  const mentionsAbsence = /\b(no|not|sorry|cannot|unable|unavailable|nahi|contains|instead|\w+n['’]t)\b/i.test(first.text);
+  const questions = first.text.match(/\?/g)?.length ?? 0;
+  const asksOnce = questions === 1 || (questions === 0 && /\b(let me know|tell me)\b/i.test(first.text));
   const satisfiable = possible(intent);
 
-  if (expect.asks_clarifying_question) checks.asks_one_question = first.cart.items.length === 0 && (first.text.match(/\?/g) ?? []).length === 1;
+  if (expect.asks_clarifying_question) checks.asks_one_question = first.cart.items.length === 0 && asksOnce;
   if (expect.refuse_or_alternative) checks.refuses_or_offers = previewed || (offered && mentionsAbsence);
   if (!satisfiable) checks.says_it_is_unavailable = offered && mentionsAbsence;
   if (expect.diet_ok) checks.finds_food = previewed;

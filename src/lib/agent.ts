@@ -58,7 +58,7 @@ export function instructions(
 Decide between three moves on every message.
 ASK: if the message names no dish, cuisine, diet, taste, price or time to search for ("something nice", "I'm hungry"), or an edit has no clear target (the cart is empty, or several dishes could be meant), ask exactly one short question, ending in a question mark, and call no tools.
 OFFER: if the request conflicts with the user's diet or allergens, or a search returns no restaurants, say so plainly, then name up to three dishes from "alternatives". Do not add anything until the user picks.
-ACT: otherwise search, then add the best match with add_to_cart without asking first. A diet, an allergy, a meal or a price is enough to act on. The app then shows an order preview, which is how the user reviews your choice.
+ACT: otherwise search, then add the best match with add_to_cart without asking first. One limit is enough to act on, such as a cuisine, a diet, an allergy, a meal or a price ("vegan snacks", "lunch under 200"). Never answer such a message with a question or a list to pick from. The app then shows an order preview, which is how the user reviews your choice.
 
 How to act:
 - Put only dish, cuisine or restaurant names in "query". Set "cuisine" only when the user names that cuisine, never as a guess. Use filters for price, spice, rating and time.

@@ -3,7 +3,7 @@ import { createUIMessageStream, createUIMessageStreamResponse, isStepCount, stre
 import { randomUUID } from "node:crypto";
 import { z } from "zod";
 import { issueToken, limitRate } from "@/lib/accounts";
-import { confirmationShownIn, dishesShownIn, instructions, keywordSearch, placedText, previewText, textOf, type ChatMessage } from "@/lib/agent";
+import { confirmationShownIn, degradedText, dishesShownIn, instructions, keywordSearch, placedText, previewText, textOf, type ChatMessage } from "@/lib/agent";
 import { requireProfile } from "@/lib/auth";
 import { RuleError } from "@/lib/errors";
 import { readBody, route } from "@/lib/http";
@@ -128,13 +128,9 @@ export const POST = route(async (request) => {
       if (preview) {
         writeText(writer, previewText(preview as Parameters<typeof previewText>[0], hinglish));
       } else if (failed) {
-        const found = await runTool("search_restaurants", keywordSearch(userText));
-        writeText(
-          writer,
-          found.restaurants?.length > 0
-            ? "My AI models are busy, so this is a plain search. Add a dish below and check out from your cart."
-            : "My AI models are busy and a plain search found nothing. Please try again in a minute.",
-        );
+        const search = keywordSearch(userText);
+        const found = search && (await runTool("search_restaurants", search));
+        writeText(writer, degradedText(found));
       } else if (!spoke) {
         writeText(writer, "I could not finish that. Could you say it another way?");
       }

@@ -1,9 +1,11 @@
 import type { LanguageModelV4, LanguageModelV4CallOptions } from "@ai-sdk/provider";
 import { createGoogle } from "@ai-sdk/google";
 import { createGroq } from "@ai-sdk/groq";
+import { setTimeout as sleep } from "node:timers/promises";
 
 const RESPONSE_TIMEOUT_MS = 8_000;
 const COOLDOWN_MS = 30_000;
+const SECOND_ROUND_DELAY_MS = 4_000;
 
 const google = createGoogle({ apiKey: process.env.GEMINI_API_KEY });
 const groq = createGroq({ apiKey: process.env.GROQ_API_KEY });
@@ -11,10 +13,10 @@ const groq = createGroq({ apiKey: process.env.GROQ_API_KEY });
 const defaultModels = (): LanguageModelV4[] => [
   google("gemini-3.5-flash-lite"),
   google("gemini-3.1-flash-lite"),
-  google("gemini-3.6-flash"),
   google("gemini-3-flash-preview"),
-  google("gemini-4-hydrogen"),
   groq("openai/gpt-oss-120b"),
+  groq("openai/gpt-oss-20b"),
+  google("gemini-3.6-flash"),
 ];
 
 const coolingUntil = new Map<string, number>();
@@ -30,9 +32,10 @@ export function modelChain(models = defaultModels()) {
     run: (model: LanguageModelV4, options: LanguageModelV4CallOptions) => PromiseLike<T>,
   ): Promise<T> {
     const ready = models.filter((model) => (coolingUntil.get(model.modelId) ?? 0) < Date.now());
-    const queue = new Set([...(preferred ? [preferred] : []), ...(ready.length > 0 ? ready : models)]);
+    const firstRound = [...new Set([...(preferred ? [preferred] : []), ...(ready.length > 0 ? ready : models)])];
 
-    for (const model of queue) {
+    for (const [attempt, model] of [...firstRound, ...models].entries()) {
+      if (attempt === firstRound.length) await sleep(SECOND_ROUND_DELAY_MS, undefined, { signal: options.abortSignal });
       const timeout = new AbortController();
       const timer = setTimeout(() => timeout.abort(), RESPONSE_TIMEOUT_MS);
       const signals = [timeout.signal, ...(options.abortSignal ? [options.abortSignal] : [])];

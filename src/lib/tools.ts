@@ -77,7 +77,7 @@ export const searchInput = z.object({
   cuisine: z
     .string()
     .optional()
-    .describe("Biryani, Chinese, Desserts, Healthy, North Indian, Seafood, South Indian or Street Food"),
+    .describe("Only when the user names a cuisine: Biryani, Chinese, Desserts, Healthy, North Indian, Seafood, South Indian or Street Food"),
   veg_only: z.boolean().optional(),
   max_price: z.number().positive().optional().describe("Highest price of one dish. Defaults to the user's budget"),
   min_rating: z.number().min(0).max(5).optional().describe("Lowest restaurant rating"),

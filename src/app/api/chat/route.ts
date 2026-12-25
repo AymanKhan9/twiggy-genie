@@ -1,0 +1,146 @@
+import { createMCPClient } from "@ai-sdk/mcp";
+import { createUIMessageStream, createUIMessageStreamResponse, isStepCount, streamText, toUIMessageStream, type UIMessageStreamWriter } from "ai";
+import { randomUUID } from "node:crypto";
+import { z } from "zod";
+import { issueToken, limitRate } from "@/lib/accounts";
+import { confirmationShownIn, dishesShownIn, instructions, keywordSearch, placedText, previewText, textOf, type ChatMessage } from "@/lib/agent";
+import { requireProfile } from "@/lib/auth";
+import { RuleError } from "@/lib/errors";
+import { readBody, route } from "@/lib/http";
+import { isApproval, isHinglish } from "@/lib/language";
+import { handleMcp } from "@/lib/mcp";
+import { modelChain } from "@/lib/models";
+import { usualDishes, viewCart } from "@/lib/orders";
+import { allergensMentioned } from "@/lib/profile";
+
+export const maxDuration = 120;
+
+const HISTORY = 12;
+const MAX_STEPS = 8;
+const CHAT_TOKEN_MINUTES = 10;
+
+const chatInput = z.object({
+  messages: z.array(z.object({ role: z.enum(["user", "assistant"]), parts: z.array(z.looseObject({ type: z.string() })) })).min(1).max(200),
+});
+
+type StructuredResult = { structuredContent?: Record<string, any>; isError?: boolean };
+
+function writeText(writer: UIMessageStreamWriter, text: string) {
+  const id = randomUUID();
+  writer.write({ type: "text-start", id });
+  writer.write({ type: "text-delta", id, delta: text });
+  writer.write({ type: "text-end", id });
+}
+
+export const POST = route(async (request) => {
+  const started = Date.now();
+  const profile = await requireProfile(request.headers);
+  await limitRate(`chat:${profile.userId}`, 20, 60);
+  const messages = (await readBody(request, chatInput)).messages.slice(-HISTORY) as ChatMessage[];
+  const latest = messages.at(-1)!;
+  if (latest.role !== "user") throw new RuleError("INVALID_INPUT", "The last message must come from the user.");
+
+  const userText = textOf(latest);
+  const lastReply = messages.at(-2);
+  const hinglish = isHinglish(userText);
+  const mentioned = messages.filter((m) => m.role === "user").flatMap((m) => allergensMentioned(textOf(m)));
+  const token = await issueToken(profile.userId, CHAT_TOKEN_MINUTES, [...profile.allergens, ...mentioned]);
+  const mcp = await createMCPClient({
+    transport: {
+      type: "http",
+      url: new URL("/mcp", request.url).href,
+      headers: { Authorization: `Bearer ${token}` },
+      fetch: (url, init) => handleMcp(new Request(url, init)),
+    },
+  });
+  const { place_order, ...agentTools } = await mcp.tools();
+
+  const stream = createUIMessageStream({
+    onError: () => "Something went wrong. Your cart is safe, so please try again.",
+    onEnd: () => mcp.close(),
+    execute: async ({ writer }) => {
+      const runTool = async (toolName: string, input: Record<string, unknown>) => {
+        const toolCallId = randomUUID();
+        writer.write({ type: "tool-input-available", toolCallId, toolName, input, dynamic: true });
+        const tool = toolName === "place_order" ? place_order : agentTools[toolName];
+        const output = (await tool!.execute!(input, { toolCallId, messages: [], context: {} })) as StructuredResult;
+        writer.write({ type: "tool-output-available", toolCallId, output, dynamic: true });
+        return output.structuredContent ?? {};
+      };
+
+      writer.write({ type: "start" });
+      const confirmationId = isApproval(userText) ? confirmationShownIn(lastReply) : undefined;
+      if (confirmationId) {
+        const result = await runTool("place_order", { confirmation_id: confirmationId });
+        writeText(writer, placedText(result, hinglish));
+        writer.write({ type: "message-metadata", messageMetadata: { models: [], steps: 0, latencyMs: Date.now() - started } });
+        return;
+      }
+
+      const { model, used } = modelChain();
+      const cart = await viewCart(profile);
+      const usuals = await usualDishes(profile.userId);
+      const result = streamText({
+        model,
+        maxRetries: 0,
+        abortSignal: request.signal,
+        instructions: instructions(profile, cart, usuals, dishesShownIn(lastReply)),
+        messages: messages.map((message) => ({ role: message.role, content: textOf(message) || "(no text)" })),
+        tools: agentTools,
+        stopWhen: [
+          isStepCount(MAX_STEPS),
+          ({ steps }) =>
+            (steps.at(-1)?.toolResults ?? []).some(
+              ({ toolName, output }) => toolName === "preview_order" && !(output as StructuredResult).isError,
+            ),
+        ],
+        onError: () => {},
+      });
+
+      let failed = false;
+      let spoke = false;
+      let preview: Record<string, any> | undefined;
+      const toolNames = new Map<string, string>();
+      for await (const chunk of toUIMessageStream({ stream: result.stream, sendStart: false, sendFinish: false, sendReasoning: false })) {
+        if (chunk.type === "error") {
+          failed = true;
+          continue;
+        }
+        if (chunk.type === "tool-input-available") toolNames.set(chunk.toolCallId, chunk.toolName);
+        if (chunk.type === "text-delta") spoke = true;
+        if (chunk.type === "tool-output-available") {
+          const output = chunk.output as StructuredResult;
+          if (toolNames.get(chunk.toolCallId) === "preview_order") preview = output.isError ? undefined : output.structuredContent;
+        }
+        writer.write(chunk);
+      }
+
+      if (preview) {
+        writeText(writer, previewText(preview as Parameters<typeof previewText>[0], hinglish));
+      } else if (failed) {
+        const found = await runTool("search_restaurants", keywordSearch(userText));
+        writeText(
+          writer,
+          found.restaurants?.length > 0
+            ? "My AI models are busy, so this is a plain search. Add a dish below and check out from your cart."
+            : "My AI models are busy and a plain search found nothing. Please try again in a minute.",
+        );
+      } else if (!spoke) {
+        writeText(writer, "I could not finish that. Could you say it another way?");
+      }
+      const usage = failed ? undefined : await result.usage;
+      writer.write({
+        type: "message-metadata",
+        messageMetadata: {
+          models: [...new Set(used)],
+          steps: used.length,
+          inputTokens: usage?.inputTokens,
+          outputTokens: usage?.outputTokens,
+          latencyMs: Date.now() - started,
+          degraded: failed,
+        },
+      });
+    },
+  });
+  return createUIMessageStreamResponse({ stream });
+});

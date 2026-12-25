@@ -174,10 +174,6 @@ async function issueConfirmation(tx: PoolClient, profile: Profile, cartVersion: 
   return { confirmation_id: id, expires_at: (rows[0].expires_at as Date).toISOString() };
 }
 
-export async function voidConfirmations(userId: string) {
-  await pool.query("delete from confirmations where user_id = $1 and used_at is null", [userId]);
-}
-
 export async function previewOrder(profile: Profile) {
   return withLockedCart(profile, async (tx, cart) => {
     if (cart.rows.length === 0) throw new RuleError("EMPTY_CART", "The cart is empty.");

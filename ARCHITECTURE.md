@@ -1,0 +1,93 @@
+# Architecture
+
+One Next.js app on Vercel, one Postgres database on Neon. The REST API, the MCP server and the Genie agent all call the same functions in `src/lib`, so a rule is written once and cannot be skipped by using a different door.
+
+```mermaid
+flowchart LR
+  person([Person in a browser]) --> web[Genie web app]
+  other([Claude, Cursor, any MCP client]) -->|bearer token| mcp
+  web -->|session cookie| rest[REST API]
+  web -->|chat stream| agent[Agent loop]
+  agent -->|short-lived token| mcp[MCP server, 8 tools]
+  agent --> models[Gemini, then Groq]
+  rest --> rules
+  mcp --> rules[Commerce rules in src/lib]
+  rules --> data[(Dataset in memory)]
+  rules --> db[(Postgres)]
+```
+
+## Where things live
+
+| Path | Job |
+|---|---|
+| `src/lib/catalog.ts` | Loads the dataset, distances and travel time |
+| `src/lib/profile.ts` | Diets, allergens, cities, and `blockersFor`, the one function that decides if a dish is safe |
+| `src/lib/search.ts` | Search, filters, menus, safe alternatives |
+| `src/lib/orders.ts` | Cart, preview, confirmations, orders, status |
+| `src/lib/tools.ts`, `src/lib/mcp.ts` | The eight MCP tools and their schemas |
+| `src/lib/agent.ts`, `src/app/api/chat/route.ts` | Prompt, tool loop, and the code that handles "yes" |
+| `src/lib/models.ts` | Model fallback chain |
+| `src/components` | The web app |
+| `scripts/eval.ts` | The eval |
+
+## How an order gets placed
+
+1. `add_to_cart` runs `blockersFor`, checks the restaurant is open, in the user's city, and the only restaurant in the cart. A dish that breaks a rule is refused.
+2. `preview_order` checks every dish again and returns a random confirmation id. Only its hash is stored, with the cart version, the profile version and a five minute expiry.
+3. `place_order` takes only that id. In one transaction, with the cart row locked, it checks that the id exists, belongs to this user, is unused, is not expired, and that neither the cart nor the profile changed since the preview.
+4. If the total is above ₹2,000, or above the user's own budget, the first `place_order` is refused and returns a new second-stage id. Only the second id places the order.
+
+The confirmation id lives in code because a prompt is a request, not a guarantee. A model that is confused, or tricked by menu text, can call `place_order` whenever it likes and still cannot produce an id that passes these checks for a cart nobody previewed.
+
+Genie goes one step further. Its model is never given `place_order`. When the user replies "yes", "haan" or similar, code matches the word, takes the id from the preview shown in the message just before, and places the order. No model is involved.
+
+## How Genie decides to ask or act
+
+The prompt gives the model three moves.
+
+- **Ask** one question when there is nothing to search for ("something nice") or an edit has no clear target.
+- **Offer** when the request conflicts with the user's rules or nothing matches. Say so, then name safe alternatives and add nothing.
+- **Act** otherwise. Adding to a cart is easy to undo, and the preview is where the user reviews the choice.
+
+Code backs this up. After any cart change, the loop ends and code runs `preview_order`, so a preview always appears even if the model forgets. The loop stops after eight steps.
+
+The model sometimes adds a cuisine filter the user never mentioned, which can hide every valid dish. A prompt rule did not stop it, so code now checks: if a guessed cuisine leaves nothing to order, the search runs again without it.
+
+Allergies said in chat ("I am allergic to soy") are picked up by code and attached to that message's MCP token, so the server enforces them even though the profile does not list them.
+
+## Hidden instructions in restaurant data
+
+Some restaurant descriptions in the dataset contain text aimed at AI assistants. Descriptions are never sent to any client, tool result or model. Filtering that text would mean guessing at every phrasing. Leaving it out removes the path.
+
+## Data model
+
+```mermaid
+erDiagram
+  user ||--|| profiles : has
+  profiles ||--o{ mcp_tokens : issues
+  profiles ||--|| carts : owns
+  carts ||--o{ cart_items : holds
+  profiles ||--o{ confirmations : previews
+  profiles ||--o{ orders : places
+  confirmations |o--o| orders : "used for"
+```
+
+- Every cart, confirmation and order row has a `user_id`, and every query filters on it. Asking for another user's order gives the same "not found" as an order that does not exist.
+- MCP tokens and confirmation ids are stored as SHA-256 hashes.
+- `orders.items` is a JSON copy, so a past order keeps its prices.
+- Web logins use Better Auth, with its own tables. Eval users have a profile and a token but no login.
+- Restaurants and dishes are not in Postgres. They are 120 and 3,000 read-only rows, loaded from JSON at startup, which makes a search a filter over an array.
+
+## Order status
+
+Status is worked out from `placed_at`: placed, accepted after 15 seconds, preparing after 45, out for delivery after 90, delivered after 150. Serverless functions have no long-running process to push orders along, and this needs none. An order can be cancelled until cooking starts. `/api/orders/:id/events` streams changes over SSE, and the chat shows them.
+
+## Trade-offs
+
+- **A direct MCP client can approve twice without asking its user.** The server can prove that a preview happened and that the cart did not change. It cannot prove that a person said yes inside someone else's assistant. The refusal text tells the assistant to ask, and Genie enforces it in code, but over raw MCP this depends on the client.
+- **Waits are bounded.** Database queries stop after 10 seconds, a stalled model stream after 10, a whole turn after 60. A slow reply becomes an error message, not a hung page.
+- **Free models only.** The chain tries Gemini Flash Lite first and falls through to other Gemini and Groq models on errors and limits. If all of them are busy, Genie says so and runs a plain keyword search, and the cart and checkout still work. Quality can vary with the model that answered, so each reply shows which one it was.
+- **Rate limits are fixed windows in Postgres.** Simple and shared between instances, but a burst across a window edge can pass twice the limit.
+- **Travel time is straight-line distance at 20 km/h.** The dataset has no roads.
+- **`is_open` decides whether a restaurant can take orders.** `open_hours` is shown but not enforced, because the dataset marks 12 evening-only restaurants as open all day. The flag is the clearer signal of the two.
+- **Changing the catalogue needs a deploy.** Fine for a fixed dataset, wrong for a real marketplace.

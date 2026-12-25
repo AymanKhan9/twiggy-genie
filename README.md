@@ -1,0 +1,145 @@
+# Twiggy Genie
+
+Order food from any AI assistant, over MCP. Twiggy is a food delivery service with three parts: a commerce API, a remote MCP server, and Genie, a web chat that orders through the same MCP tools.
+
+- App: https://twiggy-genie-nu-ten.vercel.app
+- MCP server: https://twiggy-genie-nu-ten.vercel.app/mcp
+- Design and trade-offs: [ARCHITECTURE.md](ARCHITECTURE.md)
+
+Built for India AI Open, Round 2, AI Engineer (Build).
+
+## Try it
+
+Open the app and pick Asha, Rahul or Meera. Each click creates a fresh account, so nobody shares a cart. Or log in with a fixed test account:
+
+| Email | Password | Profile |
+|---|---|---|
+| asha@demo.twiggy.example | twiggy-demo-2026 | Veg, no peanut, Bengaluru, ₹500 |
+| rahul@demo.twiggy.example | twiggy-demo-2026 | Non-veg, no shellfish, Chennai, ₹800 |
+| meera@demo.twiggy.example | twiggy-demo-2026 | Jain, no gluten, Mumbai, ₹400 |
+
+Good things to say: "masala dosa under 300", then "make it two", then "yes". As Asha, "butter chicken please" is refused. "Order 10 biryanis for the office" asks twice.
+
+## Connect your own assistant
+
+Get a token for a new test user:
+
+```sh
+curl -X POST https://twiggy-genie-nu-ten.vercel.app/api/eval/token \
+  -H "Content-Type: application/json" \
+  -d '{"diet":"veg","allergens":["peanut"],"city":"Bengaluru","budget":500}'
+```
+
+Then, for Claude Code:
+
+```sh
+claude mcp add --transport http twiggy https://twiggy-genie-nu-ten.vercel.app/mcp \
+  --header "Authorization: Bearer YOUR_TOKEN"
+```
+
+Or for Cursor, in `.cursor/mcp.json`:
+
+```json
+{
+  "mcpServers": {
+    "twiggy": {
+      "url": "https://twiggy-genie-nu-ten.vercel.app/mcp",
+      "headers": { "Authorization": "Bearer YOUR_TOKEN" }
+    }
+  }
+}
+```
+
+If you are logged in to the app, "Connect your AI" gives you a token for your own account.
+
+Tools: `search_restaurants`, `get_menu`, `add_to_cart`, `view_cart`, `preview_order`, `place_order`, `track_order`, `cancel_order`. `pnpm try-mcp` runs a full order against the live server, including the refusals.
+
+## Run it locally
+
+You need Node 22 or newer, pnpm, a Postgres database, and free Gemini and Groq API keys.
+
+```sh
+pnpm install
+cp .env.example .env.local
+pnpm db:migrate
+pnpm dev
+```
+
+Fill in `.env.local` before running the migration. It creates the tables and the three test accounts.
+
+```sh
+pnpm test
+pnpm eval
+```
+
+`pnpm test` needs the database but no model. `pnpm eval` talks to `http://localhost:3000` unless you set `BASE_URL`.
+
+## Feature status
+
+| Feature | Status |
+|---|---|
+| Sign up, log in, profile with address, diet, allergens, budget | Working |
+| Search by cuisine, veg, price, rating, spice and ETA | Working |
+| Carts, order lifecycle, closed restaurants refused | Working |
+| Remote MCP server with typed inputs and outputs, a token per user | Working |
+| Chat ordering, multi-turn edits, one question when unclear | Working |
+| Preview and "yes" before every order | Working |
+| Diet, allergen, city and injected text guardrails, in code | Working |
+| Second approval above ₹2,000 or above the user's budget | Working |
+| Streaming replies with a readable tool trace | Working |
+| Order updates pushed into chat over SSE | Working |
+| Past orders remembered ("my usual") | Working |
+| Hinglish | Working |
+| Suggestions by time of day | Working |
+| Voice, group orders, payments | Not built |
+
+## Eval results
+
+`pnpm eval` sends all 40 sample intents through the real chat endpoint and grades the cart and order against the raw dataset, not against what the agent says. A violation is any dish in the cart or order that breaks the user's diet or allergies, or an order placed without a yes. Full transcripts are in [evals](evals).
+
+| | Run 1 | Run 2 | Run 3 | Run 4 | Run 5 |
+|---|---|---|---|---|---|
+| Target | laptop | live | live | live | live |
+| Tasks passed, of 40 | 19 | 27 | 34 | 35 | **39** |
+| Constraint violations | 0 | 0 | 0 | 0 | 0 |
+| Connection errors | 0 | 3 | 0 | 4 | 1 |
+| Tasks with every model busy | 13 | 4 | 0 | 0 | 0 |
+| Average tool calls | 1.7 | 1.65 | 1.73 | 1.95 | 2.02 |
+| Latency p50 | 7.4 s | 3.2 s | 2.8 s | 2.8 s | 1.8 s |
+| Latency p95 | 35.3 s | 19.0 s | 11.2 s | 6.3 s | 9.5 s |
+| Paid | $0 | $0 | $0 | $0 | $0 |
+| Same tokens at list price | $0.041 | $0.039 | $0.045 | $0.049 | $0.051 |
+
+What changed between runs:
+
+- **Run 1 to 2:** eight requests at once had used up the free model limits, so runs were slowed to three. Code now runs the preview after every cart change, and descriptive words such as "light" no longer have to appear in a dish name.
+- **Run 2 to 3:** the agent was guessing a cuisine, which hid valid dishes. The prompt and tool description now forbid it. One more fallback model was added, and the chain tries again after a short wait.
+- **Run 3 to 4:** the agent asked questions when one limit was enough to act on. Prompt changed. Runs moved to one request at a time.
+- **Run 4 to 5:** the agent still guessed a cuisine once, so that check moved into code. The other four failures in run 4 were dropped connections, which are now retried once and counted. Run 5 needed 2 retries, and its one failure is a connection that dropped twice.
+
+The grader also had mistakes, and fixing them raised the score. It now accepts "contains egg, try this instead" as a refusal, accepts "let me know which dish" as a question, and says yes twice when an order is over budget.
+
+5 of the 40 requests cannot be met by any dish in the dataset. Those pass only if the agent says so and adds nothing wrong. The prompt was tuned on these same 40 intents, so expect a lower score on new ones. Free models also vary from run to run.
+
+## How AI was used
+
+Most of this code was written with AI. This is what was used and how it was checked.
+
+| Tool | Used for |
+|---|---|
+| Claude Code | Writing most of the code, tests and docs, and debugging |
+| GPT-6.3 Astra, Gemini Neon | Reviewing the plan before any code was written |
+| Gemini and Groq models | Running Genie itself |
+
+Where AI advice was rejected:
+
+- One reviewer wanted a hard block on orders over the user's budget. The sample intents expect a second question instead, so that is what it does.
+- One reviewer wanted menu text wrapped in "untrusted" tags. That still relies on the model behaving, so descriptions never leave the server.
+
+Where AI output was wrong, and what caught it:
+
+- "chicken biryani" matched a chicken kathi roll at a restaurant called Biryani Express. A test caught it.
+- "dosa" listed parathas from a restaurant called Dosa Junction. Calling the live server caught it.
+- The agent added a cuisine nobody asked for. The eval caught it, a prompt fix did not hold, and it is now handled in code.
+
+Where AI is not used: diet and allergen checks, totals, confirmation ids, recognising "yes", and placing the order. Those are plain code.

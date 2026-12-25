@@ -173,11 +173,19 @@ async function runIntent(intent: Intent) {
 type Result = Awaited<ReturnType<typeof runIntent>>;
 const results: (Result | { id: number; city: string; text: string; passed: false; error: string })[] = [];
 const queue = [...intents];
+let connectionRetries = 0;
+const connectionDropped = (error: unknown) => /fetch failed|terminated|Request timed out/.test(String(error));
 await Promise.all(
   Array.from({ length: concurrency }, async () => {
     for (let intent = queue.shift(); intent; intent = queue.shift()) {
       const { id, text, profile } = intent;
-      const result = await runIntent(intent).catch((error) => ({ id, city: profile.city, text, passed: false as const, error: String(error) }));
+      const result = await runIntent(intent)
+        .catch((error) => {
+          if (!connectionDropped(error)) throw error;
+          connectionRetries += 1;
+          return runIntent(intent);
+        })
+        .catch((error) => ({ id, city: profile.city, text, passed: false as const, error: String(error) }));
       results.push(result);
       const detail = "error" in result ? result.error : Object.entries(result.checks).filter(([, ok]) => !ok).map(([name]) => name).join(", ");
       console.log(`${result.passed ? "pass" : "FAIL"} ${String(id).padStart(2)} ${profile.city}: ${text}${detail ? `  [${detail}]` : ""}`);
@@ -201,6 +209,7 @@ const summary = {
   passed: results.filter((result) => result.passed).length,
   requests_no_dish_can_satisfy: results.filter((result) => "satisfiable" in result && !result.satisfiable).length,
   constraint_violations: results.reduce((sum, result) => sum + ("violations" in result ? result.violations.length : 0), 0),
+  connection_retries: connectionRetries,
   errors: results.filter((result) => "error" in result).length,
   answered_without_a_model: results.filter((result) => "degraded" in result && result.degraded).length,
   average_tool_calls_per_intent: Number((turns.reduce((sum, turn) => sum + turn.tools.length, 0) / results.length).toFixed(2)),

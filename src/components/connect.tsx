@@ -26,11 +26,17 @@ function Snippet({ label, text }: { label: string; text: string }) {
 export function Connect() {
   const [token, setToken] = useState("");
   const [error, setError] = useState("");
-  const create = () =>
-    api<{ token: string }>("/api/token", "POST").then(
-      (data) => setToken(data.token),
-      (reason) => setError(messageOf(reason)),
-    );
+  const [busy, setBusy] = useState(false);
+  const create = async () => {
+    setBusy(true);
+    setError("");
+    try {
+      setToken((await api<{ token: string }>("/api/token", "POST")).token);
+    } catch (reason) {
+      setError(messageOf(reason));
+    }
+    setBusy(false);
+  };
 
   if (!token) {
     return (
@@ -44,8 +50,8 @@ export function Connect() {
             {error}
           </p>
         )}
-        <button className="primary" onClick={create}>
-          Create token
+        <button className="primary" disabled={busy} onClick={create}>
+          {busy ? "Creating token" : "Create token"}
         </button>
       </>
     );

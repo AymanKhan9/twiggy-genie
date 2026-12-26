@@ -63,3 +63,12 @@ create table if not exists rate_limits (
   window_start timestamptz not null default now(),
   hits integer not null default 1
 );
+
+create table if not exists chats (
+  id uuid primary key,
+  user_id text not null references profiles on delete cascade,
+  title text not null,
+  messages jsonb not null,
+  updated_at timestamptz not null default now()
+);
+create index if not exists chats_user on chats (user_id, updated_at desc);

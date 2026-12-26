@@ -1,4 +1,7 @@
 import { describe, expect, test } from "vitest";
+import { randomUUID } from "node:crypto";
+import { profileForToken } from "@/lib/accounts";
+import { deleteChat, getChat, listChats, saveChat } from "@/lib/chats";
 import { pool } from "@/lib/db";
 import { handleMcp } from "@/lib/mcp";
 import { sha256 } from "@/lib/orders";
@@ -124,5 +127,26 @@ describe.concurrent("MCP server", () => {
     const preview = (await call("preview_order")).data;
     expect(preview.address).toBe("City centre, Pune");
     expect((await call("place_order", { confirmation_id: preview.confirmation_id })).data.address).toBe("City centre, Pune");
+  });
+
+  test("keeps saved chats private to their owner", async () => {
+    const [owner, other] = await Promise.all(
+      [await diner("veg", [], "Bengaluru"), await diner("veg", [], "Bengaluru")].map(({ token }) => profileForToken(token)),
+    );
+    const id = randomUUID();
+    const messages = [{ role: "user" as const, parts: [{ type: "text", text: "Kuch spicy" }] }];
+    expect((await saveChat(owner!.userId, id, messages)).title).toBe("Kuch spicy");
+    expect(await listChats(other!.userId)).toEqual([]);
+    await expect(getChat(other!.userId, id)).rejects.toThrow("does not exist");
+    await expect(saveChat(other!.userId, id, messages)).rejects.toThrow("does not exist");
+    await expect(deleteChat(other!.userId, id)).rejects.toThrow("does not exist");
+    expect((await getChat(owner!.userId, id)).messages).toEqual(messages);
+    const preview = { type: "dynamic-tool", output: { structuredContent: { total: 184, confirmation_id: "cnf_secret" } } };
+    await saveChat(owner!.userId, id, [...messages, { role: "assistant", parts: [preview] }]);
+    const stored = JSON.stringify((await getChat(owner!.userId, id)).messages);
+    expect(stored).toContain("184");
+    expect(stored).not.toContain("cnf_secret");
+    await deleteChat(owner!.userId, id);
+    expect(await listChats(owner!.userId)).toEqual([]);
   });
 });

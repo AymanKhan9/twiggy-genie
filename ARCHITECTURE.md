@@ -27,6 +27,8 @@ flowchart LR
 | `src/lib/tools.ts`, `src/lib/mcp.ts` | The eight MCP tools and their schemas |
 | `src/lib/agent.ts`, `src/app/api/chat/route.ts` | Prompt, tool loop, and the code that handles "yes" |
 | `src/lib/models.ts` | Model fallback chain |
+| `src/lib/chats.ts` | Saved chats, readable only by their owner |
+| `src/lib/sift.ts` | Counts and dishes for the landing page, worked out from the dataset with `blockersFor` |
 | `src/components` | The web app |
 | `scripts/eval.ts` | The eval |
 
@@ -69,11 +71,12 @@ erDiagram
   carts ||--o{ cart_items : holds
   profiles ||--o{ confirmations : previews
   profiles ||--o{ orders : places
+  profiles ||--o{ chats : keeps
   confirmations |o--o| orders : "used for"
 ```
 
-- Every cart, confirmation and order row has a `user_id`, and every query filters on it. Asking for another user's order gives the same "not found" as an order that does not exist.
-- MCP tokens and confirmation ids are stored as SHA-256 hashes.
+- Every cart, confirmation, order and chat row has a `user_id`, and every query filters on it. Asking for another user's order gives the same "not found" as an order that does not exist.
+- MCP tokens and confirmation ids are stored as SHA-256 hashes. Confirmation ids are removed from a chat before it is saved, so an old chat cannot place an order.
 - `orders.items` is a JSON copy, so a past order keeps its prices.
 - Web logins use Better Auth, with its own tables. Eval users have a profile and a token but no login.
 - Restaurants and dishes are not in Postgres. They are 120 and 3,000 read-only rows, loaded from JSON at startup, which makes a search a filter over an array.

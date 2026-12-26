@@ -2,6 +2,7 @@
 
 import type { DynamicToolUIPart, UIMessage } from "ai";
 import { readable, type Order } from "./api";
+import { DishMark } from "./dish-mark";
 import { Tracker } from "./tracker";
 
 type Metadata = { models?: string[]; steps?: number; latencyMs?: number };
@@ -36,11 +37,6 @@ export function orderMessage(order: Order): GenieMessage {
       { type: "text", text: "Order placed from your cart. Updates will show up here." },
     ],
   };
-}
-
-export function DishMark({ type }: { type: string }) {
-  const label = type === "veg" ? "Veg" : type === "egg" ? "Contains egg" : "Non-veg";
-  return <span className={`mark ${type}`} role="img" aria-label={label} title={label} />;
 }
 
 function describeTool(name: string, input: Record<string, any>, output?: Record<string, any>) {

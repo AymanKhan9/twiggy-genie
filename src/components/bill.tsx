@@ -1,8 +1,9 @@
 "use client";
 
+import { MinusIcon, PlusIcon } from "@phosphor-icons/react/ssr";
 import { useEffect, useState } from "react";
 import { api, ApiError, messageOf, type Cart, type Order, type Preview } from "./api";
-import { DishMark } from "./message";
+import { DishMark } from "./dish-mark";
 
 type Props = {
   cart: Cart;
@@ -79,14 +80,14 @@ export function Bill({ cart, onChange, onPlaced }: Props) {
                         })
                       }
                     >
-                      −
+                      <MinusIcon size={14} weight="bold" />
                     </button>
                     {item.quantity}
                     <button
                       aria-label={`One more ${item.name}`}
                       onClick={() => onChange({ dish_id: item.dish_id, quantity: item.quantity + 1, action: "set" })}
                     >
-                      +
+                      <PlusIcon size={14} weight="bold" />
                     </button>
                   </span>
                   <span className="price">₹{item.line_total}</span>

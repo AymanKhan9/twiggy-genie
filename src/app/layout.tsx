@@ -6,10 +6,15 @@ const anek = Anek_Latin({ subsets: ["latin", "latin-ext"], axes: ["wdth"], varia
 
 export const metadata: Metadata = {
   title: "Twiggy Genie",
-  description: "Order food by chat, or from any AI assistant over MCP.",
+  description: "Say what you are craving. Genie fills the cart, follows your diet, allergies and budget, and orders only when you say yes.",
 };
 
-export const viewport: Viewport = { themeColor: "#12503b" };
+export const viewport: Viewport = {
+  themeColor: [
+    { media: "(prefers-color-scheme: light)", color: "#f1f4f2" },
+    { media: "(prefers-color-scheme: dark)", color: "#0e1613" },
+  ],
+};
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (

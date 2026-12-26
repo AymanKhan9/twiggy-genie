@@ -2,15 +2,19 @@
 
 import { useChat } from "@ai-sdk/react";
 import { DefaultChatTransport } from "ai";
+import { ArrowUpIcon, ListIcon, NotePencilIcon, StopIcon, XIcon } from "@phosphor-icons/react/ssr";
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
+import type { ChatSummary } from "@/lib/chats";
 import type { Profile } from "@/lib/profile";
-import { api, messageOf, readable, type Cart, type Order } from "./api";
+import { api, messageOf, type Cart, type Order } from "./api";
 import { Bill } from "./bill";
 import { Connect } from "./connect";
 import { Message, orderMessage, type GenieMessage } from "./message";
+import { PastChats } from "./past-chats";
 import { ProfileForm, type ProfileOptions } from "./profile-form";
 
 const HISTORY = 12;
+const SAVED = 40;
 
 const transport = new DefaultChatTransport<GenieMessage>({
   api: "/api/chat",
@@ -32,8 +36,8 @@ function Dialog({ title, onClose, children }: { title: string; onClose: () => vo
     <dialog ref={ref} onClose={onClose} aria-label={title}>
       <header>
         <h2>{title}</h2>
-        <button type="button" className="link" onClick={() => ref.current?.close()}>
-          Close
+        <button type="button" className="icon" aria-label="Close" onClick={() => ref.current?.close()}>
+          <XIcon size={20} />
         </button>
       </header>
       {children}
@@ -41,17 +45,32 @@ function Dialog({ title, onClose, children }: { title: string; onClose: () => vo
   );
 }
 
-type Props = { profile: Profile; options: ProfileOptions; initialCart: Cart; suggestions: string[] };
+export type SavedChat = { id: string; messages: GenieMessage[] };
 
-export function Genie({ profile, options, initialCart, suggestions }: Props) {
-  const storageKey = `twiggy-chat:${profile.userId}`;
+type Props = {
+  profile: Profile;
+  options: ProfileOptions;
+  initialCart: Cart;
+  initialChats: ChatSummary[];
+  initialChat: SavedChat;
+  suggestions: string[];
+};
+
+export function Genie({ profile, options, initialCart, initialChats, initialChat, suggestions }: Props) {
   const [cart, setCart] = useState(initialCart);
-  const [open, setOpen] = useState<"profile" | "connect">();
+  const [chats, setChats] = useState(initialChats);
+  const [chat, setChat] = useState(initialChat);
+  const [open, setOpen] = useState<"profile" | "connect" | "past">();
   const [draft, setDraft] = useState("");
   const [problem, setProblem] = useState("");
-  const [restored, setRestored] = useState(false);
+  const unsaved = useRef(false);
   const log = useRef<HTMLDivElement>(null);
-  const { messages, setMessages, sendMessage, status, error, stop } = useChat<GenieMessage>({ transport });
+  const composer = useRef<HTMLInputElement>(null);
+  const { messages, setMessages, sendMessage, status, error, stop } = useChat<GenieMessage>({
+    id: chat.id,
+    messages: chat.messages,
+    transport,
+  });
   const busy = status === "submitted" || status === "streaming";
 
   const refreshCart = useCallback(() => api<Cart>("/api/cart").then(setCart, () => {}), []);
@@ -65,14 +84,16 @@ export function Genie({ profile, options, initialCart, suggestions }: Props) {
   }, [toolsDone, refreshCart]);
 
   useEffect(() => {
-    const saved = localStorage.getItem(storageKey);
-    if (saved) setMessages(JSON.parse(saved));
-    setRestored(true);
-  }, [storageKey, setMessages]);
-
-  useEffect(() => {
-    if (restored && !busy) localStorage.setItem(storageKey, JSON.stringify(messages.slice(-40)));
-  }, [restored, busy, messages, storageKey]);
+    if (busy || !unsaved.current || messages.length === 0) return;
+    unsaved.current = false;
+    api<ChatSummary>(`/api/chats/${chat.id}`, "PUT", { messages: messages.slice(-SAVED) }).then(
+      (saved) => {
+        setChats((current) => [saved, ...current.filter((entry) => entry.id !== saved.id)]);
+        window.history.replaceState(null, "", `/?chat=${saved.id}`);
+      },
+      () => setProblem("This chat could not be saved. Your cart and orders are safe."),
+    );
+  }, [busy, messages, chat.id]);
 
   useEffect(() => {
     log.current?.scrollTo({ top: log.current.scrollHeight, behavior: "smooth" });
@@ -82,7 +103,38 @@ export function Genie({ profile, options, initialCart, suggestions }: Props) {
     if (!text.trim() || busy) return;
     setProblem("");
     setDraft("");
+    unsaved.current = true;
     sendMessage({ text: text.trim() });
+  };
+
+  const show = (next: SavedChat, path: string) => {
+    setChat(next);
+    setProblem("");
+    setOpen(undefined);
+    window.history.replaceState(null, "", path);
+    composer.current?.focus();
+  };
+
+  const newChat = () => show({ id: crypto.randomUUID(), messages: [] }, "/");
+
+  const openChat = async (id: string) => {
+    if (id === chat.id) return setOpen(undefined);
+    try {
+      show(await api<SavedChat>(`/api/chats/${id}`), `/?chat=${id}`);
+    } catch (reason) {
+      setProblem(messageOf(reason));
+      setOpen(undefined);
+    }
+  };
+
+  const deleteChat = async (id: string) => {
+    try {
+      await api(`/api/chats/${id}`, "DELETE");
+      setChats((current) => current.filter((entry) => entry.id !== id));
+      if (id === chat.id) newChat();
+    } catch (reason) {
+      setProblem(messageOf(reason));
+    }
   };
 
   const changeCart = async (change: { dish_id: string; quantity?: number; action?: "add" | "set" | "remove" }) => {
@@ -95,41 +147,43 @@ export function Genie({ profile, options, initialCart, suggestions }: Props) {
   };
 
   const orderPlaced = (order: Order) => {
+    unsaved.current = true;
     setMessages((current) => [...current, orderMessage(order)]);
     refreshCart();
   };
 
   const logOut = async () => {
     await api("/api/auth/sign-out", "POST", {});
-    localStorage.removeItem(storageKey);
     location.assign("/");
   };
 
-  const limits = [
-    readable(profile.diet),
-    ...profile.allergens.map((allergen) => `no ${readable(allergen)}`),
-    profile.city,
-    `₹${profile.budget}`,
-  ];
-
   return (
     <div className="app">
-      <header className="top">
-        <p className="wordmark">Twiggy Genie</p>
-        <button className="limits" onClick={() => setOpen("profile")} aria-label="Edit profile">
-          <strong>{profile.name}</strong> <span>{limits.join(", ")}</span>
-        </button>
-        <nav>
-          <button className="link" onClick={() => setOpen("connect")}>
-            Connect your AI
-          </button>
-          <button className="link" onClick={logOut}>
-            Log out
-          </button>
-        </nav>
-      </header>
+      <PastChats
+        profile={profile}
+        chats={chats}
+        currentId={chat.id}
+        busy={busy}
+        open={open === "past"}
+        onClose={() => setOpen(undefined)}
+        onNew={newChat}
+        onOpen={openChat}
+        onDelete={deleteChat}
+        onProfile={() => setOpen("profile")}
+        onConnect={() => setOpen("connect")}
+        onLogOut={logOut}
+      />
 
       <main className="chat">
+        <header className="top">
+          <button className="icon" aria-label="Past chats" onClick={() => setOpen("past")}>
+            <ListIcon size={22} />
+          </button>
+          <p className="wordmark">Twiggy Genie</p>
+          <button className="icon" aria-label="New chat" onClick={newChat} disabled={busy}>
+            <NotePencilIcon size={22} />
+          </button>
+        </header>
         <div className="log" ref={log} aria-live="polite">
           {messages.length === 0 && (
             <div className="hello">
@@ -168,6 +222,7 @@ export function Genie({ profile, options, initialCart, suggestions }: Props) {
           }}
         >
           <input
+            ref={composer}
             value={draft}
             onChange={(event) => setDraft(event.target.value)}
             aria-label="Message Genie"
@@ -176,12 +231,12 @@ export function Genie({ profile, options, initialCart, suggestions }: Props) {
             autoFocus
           />
           {busy ? (
-            <button type="button" onClick={stop}>
-              Stop
+            <button type="button" className="icon" aria-label="Stop" onClick={stop}>
+              <StopIcon size={20} weight="fill" />
             </button>
           ) : (
-            <button className="primary" disabled={!draft.trim()}>
-              Send
+            <button className="icon primary" aria-label="Send" disabled={!draft.trim()}>
+              <ArrowUpIcon size={20} weight="bold" />
             </button>
           )}
         </form>

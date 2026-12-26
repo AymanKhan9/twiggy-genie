@@ -89,6 +89,7 @@ pnpm eval
 | Streaming replies with a readable tool trace | Working |
 | Order updates pushed into chat over SSE | Working |
 | Past orders remembered ("my usual") | Working |
+| Past chats saved per user, with reopen and delete | Working |
 | Hinglish | Working |
 | Suggestions by time of day | Working |
 | Voice, group orders, payments | Not built |
@@ -129,6 +130,7 @@ Most of this code was written with AI. This is what was used and how it was chec
 |---|---|
 | Claude Code | Writing most of the code, tests and docs, and debugging |
 | GPT-6.3 Astra, Gemini Neon | Reviewing the plan before any code was written |
+| GPT-6.3 Astra | Generating the three food photos in `public` |
 | Gemini and Groq models | Running Genie itself |
 
 Where AI advice was rejected:

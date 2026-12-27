@@ -73,6 +73,12 @@ create table if not exists chats (
 );
 create index if not exists chats_user on chats (user_id, updated_at desc);
 
+create table if not exists food_memory (
+  user_id text primary key references profiles on delete cascade,
+  enabled boolean not null default true,
+  preferences jsonb not null default '[]'::jsonb
+);
+
 create table if not exists model_connections (
   user_id text not null references "user"(id) on delete cascade,
   provider text not null check (provider in ('openrouter', 'gemini', 'openai', 'anthropic')),

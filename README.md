@@ -35,6 +35,12 @@ Claude Code and Antigravity each keep a private CLI environment for up to seven 
 
 The deployment needs Vercel Sandbox access and the schema in `src/lib/schema.sql`. For local development, configure Sandbox credentials for the same project. SDK packages in `harness/` install in temporary sandboxes using their own npm lockfiles. Native CLIs use pinned publisher archives. Sign-ins and turns use sandbox compute, and persistent environments also use snapshot storage.
 
+## Food memory
+
+Signed-in web chats remember up to 24 short, recognized preferences across chats and models. Try “I prefer mild food”, “My favorite chutney is tamarind” or “Mujhe biryani pasand hai”. A one-time search or checkout does not create a taste. Use your profile for binding diet, allergy and spending rules.
+
+Open **Food memory** in the sidebar to add, forget or clear preferences. Turn memory off to pause saving and sharing them with the selected model. **Review preferences from past chats** offers suggestions from your own recent messages for individual approval. Saved preferences and chat transcripts are deleted independently. The sidebar toggle remembers its position in this browser.
+
 ## Use Twiggy inside an external assistant
 
 MCP access lets the external assistant call Twiggy’s food tools. To run Codex in the website, use the separate ChatGPT sign-in above.

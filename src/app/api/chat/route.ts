@@ -7,6 +7,7 @@ import { confirmationShownIn, cuisineWasGuessed, degradedText, instructions, key
 import { requireProfile } from "@/lib/auth";
 import { restoreMessages } from "@/lib/chats";
 import { conversation, recallOrder, sessionOrders } from "@/lib/session-memory";
+import { chatMemory } from "@/lib/food-memory";
 import { RuleError } from "@/lib/errors";
 import { readBody, route } from "@/lib/http";
 import { isApproval, isHinglish } from "@/lib/language";
@@ -57,13 +58,17 @@ export const POST = route(async (request) => {
   const userText = textOf(latest);
   const lastReply = messages.at(-2);
   const confirmationId = isApproval(userText) ? confirmationShownIn(lastReply) : undefined;
-  const orders = confirmationId ? new Map() : await sessionOrders(profile.userId, messages);
-  const receipt = recallOrder(userText, orders);
-  if (receipt) {
+  const [orders, memory] = await Promise.all([
+    confirmationId ? new Map() : sessionOrders(profile.userId, messages),
+    !confirmationId && owner === profile.userId && !request.headers.has("authorization")
+      ? chatMemory(profile.userId, userText) : undefined,
+  ]);
+  const answer = memory?.reply ?? recallOrder(userText, orders);
+  if (answer) {
     const stream = createUIMessageStream({
       execute: ({ writer }) => {
         writer.write({ type: "start" });
-        writeText(writer, receipt);
+        writeText(writer, answer);
         writer.write({ type: "message-metadata", messageMetadata: { models: [], steps: 0, latencyMs: Date.now() - started } });
       },
     });
@@ -121,7 +126,7 @@ export const POST = route(async (request) => {
       if (agent) {
         let turn;
         try {
-          turn = await agent.plan(harnessPrompt(profile, cart, messages, orders), request.signal);
+          turn = await agent.plan(harnessPrompt(profile, cart, messages, orders, memory?.preferences), request.signal);
         } catch (error) {
           if (!request.signal.aborted) writeText(writer, error instanceof RuleError ? error.message : "The agent could not respond. Reconnect or try again.");
           return;
@@ -141,7 +146,7 @@ export const POST = route(async (request) => {
         maxRetries: 0,
         abortSignal: request.signal,
         timeout: MODEL_TIMEOUT,
-        instructions: instructions(profile, cart, usuals, hinglish),
+        instructions: instructions(profile, cart, usuals, hinglish, memory?.preferences),
         messages: conversation(messages, orders).map(({ role, text }) => ({ role, content: text })),
         tools: agentTools,
         stopWhen: [

@@ -13,6 +13,7 @@ import type { Choice } from "@/lib/model-key";
 import { ModelPicker } from "./model-picker";
 import { forgetModelKey, modelHeaders, useModelAccounts } from "./model-key";
 import { Message, orderMessage, type GenieMessage } from "./message";
+import { MemorySettings } from "./memory-settings";
 import { PastChats } from "./past-chats";
 import { ProfileForm, type ProfileOptions } from "./profile-form";
 
@@ -57,7 +58,16 @@ export function Genie({ profile, options, initialCart, initialChats, initialChat
   const [cart, setCart] = useState(initialCart);
   const [chats, setChats] = useState(initialChats);
   const [chat, setChat] = useState(initialChat);
-  const [open, setOpen] = useState<"profile" | "connect" | "past">();
+  const [open, setOpen] = useState<"profile" | "connect" | "past" | "memory">();
+  const [collapsed, setCollapsed] = useState(false);
+  const sidebarKey = "twiggy-sidebar:" + profile.userId;
+  useEffect(() => {
+    try { setCollapsed(localStorage.getItem(sidebarKey) === "collapsed"); } catch {}
+  }, [sidebarKey]);
+  const toggleSidebar = () => {
+    setCollapsed(!collapsed);
+    try { localStorage.setItem(sidebarKey, collapsed ? "expanded" : "collapsed"); } catch {}
+  };
   const [draft, setDraft] = useState("");
   const [problem, setProblem] = useState("");
   const unsaved = useRef(false);
@@ -177,7 +187,7 @@ export function Genie({ profile, options, initialCart, initialChats, initialChat
   };
 
   return (
-    <div className="app">
+    <div className={collapsed ? "app collapsed" : "app"}>
       <PastChats
         profile={profile}
         chats={chats}
@@ -188,6 +198,9 @@ export function Genie({ profile, options, initialCart, initialChats, initialChat
         onNew={newChat}
         onOpen={openChat}
         onDelete={deleteChat}
+        collapsed={collapsed}
+        onToggle={toggleSidebar}
+        onMemory={() => setOpen("memory")}
         onProfile={() => setOpen("profile")}
         onConnect={() => manage()}
         onLogOut={logOut}
@@ -265,6 +278,11 @@ export function Genie({ profile, options, initialCart, initialChats, initialChat
 
       <Bill cart={cart} onChange={changeCart} onPlaced={orderPlaced} />
 
+      {open === "memory" && (
+        <Dialog title="Food memory" onClose={() => setOpen(undefined)}>
+          <MemorySettings userId={profile.userId} />
+        </Dialog>
+      )}
       {open === "profile" && (
         <Dialog title="Your profile" onClose={() => setOpen(undefined)}>
           <ProfileForm profile={profile} options={options} onSaved={() => location.reload()} />

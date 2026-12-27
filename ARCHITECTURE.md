@@ -64,6 +64,8 @@ The model sometimes adds a cuisine filter the user never mentioned, which can hi
 
 The browser appends new messages with a count of already saved messages. The server checks that count atomically to prevent stale tabs overwriting a newer turn. Each request combines the owner’s saved history with the live tail, which includes the most recent reply for one-use approval. Chat history survives model changes. Very long sessions preserve all turns in storage and prioritize relevant text, recent messages and receipts within the prompt budget. Only orders referenced by this chat are loaded as receipts. Simple receipt questions can be answered directly even if the model is offline.
 
+Food memory is separate from chat history. Signed-in website requests matching the active account can save short food statements using a constrained vocabulary. Preferences are scoped by user, updated under a row lock, and passed to the selected agent as soft defaults. A manual review can suggest tastes from up to 200 user messages in the 50 most recently updated chats. Model suggestions, tool outputs and external bearer-token calls cannot write memories.
+
 Allergies said in chat ("I am allergic to soy") are picked up by code and attached to that message's MCP token, so the server enforces them even though the profile does not list them.
 
 ## Hidden instructions in restaurant data
@@ -83,6 +85,7 @@ erDiagram
   profiles ||--o{ confirmations : previews
   profiles ||--o{ orders : places
   profiles ||--o{ chats : keeps
+  profiles ||--o| food_memory : personalizes
   confirmations |o--o| orders : "used for"
 ```
 

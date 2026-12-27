@@ -9,11 +9,12 @@ import { tools } from "./tools";
 const actions = ["search_restaurants", "get_menu", "view_cart", "track_order", "add_to_cart", "preview_order"] as const;
 const allowed = tools.filter(t => actions.some(name => name === t.name));
 
-export function harnessPrompt(profile: Profile, cart: Awaited<ReturnType<typeof viewCart>>, messages: ChatMessage[], orders?: Orders) {
+export function harnessPrompt(profile: Profile, cart: Awaited<ReturnType<typeof viewCart>>, messages: ChatMessage[], orders?: Orders, preferences: string[] = []) {
   const context = {
     city: profile.city, diet: profile.diet, excluded_allergens: profile.allergens, budget: profile.budget,
+    saved_tastes: preferences,
     cart: cart.items.map(({ dish_id, quantity, name, unit_price }) => ({ dish_id, quantity, name, unit_price })),
-    conversation: conversation(messages, orders),
+    conversation: conversation(messages, orders, 24000 - JSON.stringify(preferences).length),
   };
   const schema = allowed.map(t => ({ name: t.name, input: z.toJSONSchema(t.input).properties }));
   return `Twiggy Genie

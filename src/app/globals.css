@@ -2275,3 +2275,107 @@ dialog:has(.connections) > header h2 {
   .agent-mark { width: 2.3rem; height: 2.3rem; }
   .connections .modes button { font-size: 0.9rem; }
 }
+
+.past .sidebar-toggle {
+  display: none;
+}
+
+@media (width > 80rem) {
+  .app {
+    transition: grid-template-columns 0.28s var(--ease);
+  }
+
+  .past {
+    min-width: 0;
+    overflow: hidden;
+  }
+
+  .past > header {
+    padding-right: 0;
+  }
+
+  .past .sidebar-toggle {
+    display: inline-flex;
+    color: var(--muted);
+  }
+
+  .past .sidebar-toggle:hover:not(:disabled) {
+    background: var(--surface);
+    color: var(--ink);
+  }
+
+  .app.collapsed {
+    grid-template-columns: 4.5rem minmax(0, 1fr) minmax(19rem, 23rem);
+  }
+
+  .collapsed .past :is(nav, .wordmark, strong, button span) {
+    display: none;
+  }
+
+  .collapsed .past footer {
+    margin-top: auto;
+  }
+
+  .collapsed .past :is(header, button, footer .limits) {
+    display: flex;
+    justify-content: center;
+    padding-inline: 0;
+  }
+
+  .collapsed .past button.close {
+    display: none;
+  }
+}
+
+.memory-settings {
+  display: grid;
+  gap: 1.25rem;
+}
+
+.memory-settings p:not(.problem) {
+  color: var(--muted);
+  font-size: 0.9375rem;
+}
+
+.memory-settings li {
+  border-bottom: 1px solid var(--line);
+  overflow-wrap: anywhere;
+}
+
+.memory-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.memory-row input {
+  min-width: 0;
+}
+
+.memory-row [role="switch"] {
+  border: 0;
+  padding: 0.25rem;
+  min-height: 1.75rem;
+  width: 3rem;
+  flex: none;
+  justify-content: start;
+  background: var(--edge);
+}
+
+.memory-row [role="switch"]::before {
+  content: "";
+  width: 1.25rem;
+  height: 1.25rem;
+  background: var(--ground);
+  border-radius: 50%;
+  transition: transform 0.2s var(--ease);
+}
+
+.memory-row [aria-checked="true"] {
+  background: var(--leaf);
+}
+
+.memory-row [aria-checked="true"]::before {
+  transform: translateX(1.25rem);
+}

@@ -1,6 +1,6 @@
 "use client";
 
-import { PlugsConnectedIcon, PlusIcon, SignOutIcon, SlidersHorizontalIcon, TrashIcon, XIcon } from "@phosphor-icons/react/ssr";
+import { BrainIcon, SidebarSimpleIcon, PlugsConnectedIcon, PlusIcon, SignOutIcon, SlidersHorizontalIcon, TrashIcon, XIcon } from "@phosphor-icons/react/ssr";
 import type { ChatSummary } from "@/lib/chats";
 import type { Profile } from "@/lib/profile";
 import { readable } from "./api";
@@ -25,6 +25,9 @@ type Props = {
   onNew: () => void;
   onOpen: (id: string) => void;
   onDelete: (id: string) => void;
+  collapsed: boolean;
+  onToggle: () => void;
+  onMemory: () => void;
   onProfile: () => void;
   onConnect: () => void;
   onLogOut: () => void;
@@ -32,6 +35,7 @@ type Props = {
 
 export function PastChats(props: Props) {
   const { profile, chats, currentId, busy, open } = props;
+  const toggle = props.collapsed ? "Expand sidebar" : "Collapse sidebar";
   const groups = Map.groupBy(chats, (chat) => groupOf(chat.updatedAt));
   const limits = [readable(profile.diet), ...profile.allergens.map((allergen) => `no ${readable(allergen)}`), profile.city, `₹${profile.budget}`];
 
@@ -41,14 +45,18 @@ export function PastChats(props: Props) {
       <aside className={open ? "past open" : "past"} aria-label="Past chats">
         <header>
           <p className="wordmark">Twiggy Genie</p>
+          <button className="icon sidebar-toggle" onClick={props.onToggle} title={toggle} aria-label={toggle}
+            aria-expanded={!props.collapsed} aria-controls="chat-history">
+            <SidebarSimpleIcon size={21} />
+          </button>
           <button className="icon close" aria-label="Close past chats" onClick={props.onClose}>
             <XIcon size={20} />
           </button>
         </header>
-        <button className="new" onClick={props.onNew} disabled={busy}>
-          <PlusIcon size={18} weight="bold" /> New chat
+        <button className="new" aria-label="New chat" title="New chat" onClick={props.onNew} disabled={busy}>
+          <PlusIcon size={18} weight="bold" /> <span>New chat</span>
         </button>
-        <nav aria-label="Past chats">
+        <nav id="chat-history" aria-label="Past chats">
           {chats.length === 0 && <p className="none">Your chats will be saved here.</p>}
           {[...groups].map(([label, group]) => (
             <section key={label}>
@@ -74,16 +82,19 @@ export function PastChats(props: Props) {
           ))}
         </nav>
         <footer>
-          <button className="limits" onClick={props.onProfile} aria-label="Edit your food rules">
+          <button className="limits" title="Edit your food rules" onClick={props.onProfile} aria-label="Edit your food rules">
             <strong>{profile.name}</strong>
             <SlidersHorizontalIcon size={18} />
             <span>{limits.join(", ")}</span>
           </button>
-          <button onClick={props.onConnect}>
-            <PlugsConnectedIcon size={18} /> Connect your AI
+          <button onClick={props.onMemory} title="Food memory" aria-label="Food memory">
+            <BrainIcon size={18} /> <span>Food memory</span>
           </button>
-          <button onClick={props.onLogOut}>
-            <SignOutIcon size={18} /> Log out
+          <button onClick={props.onConnect} title="Connect your AI" aria-label="Connect your AI">
+            <PlugsConnectedIcon size={18} /> <span>Connect your AI</span>
+          </button>
+          <button onClick={props.onLogOut} title="Log out" aria-label="Log out">
+            <SignOutIcon size={18} /> <span>Log out</span>
           </button>
         </footer>
       </aside>

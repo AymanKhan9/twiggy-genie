@@ -9,6 +9,7 @@ import { readBody, route } from "@/lib/http";
 type Context = { params: Promise<{ id: string }> };
 
 const chatBody = z.object({
+  offset: z.int().nonnegative().optional(),
   messages: z
     .array(
       z.looseObject({
@@ -18,7 +19,7 @@ const chatBody = z.object({
       }),
     )
     .min(1)
-    .max(40),
+    .max(200),
 });
 
 const identify = async (request: Request, { params }: Context) => {
@@ -36,7 +37,8 @@ export const GET = route(async (request, context: Context) => {
 export const PUT = route(async (request, context: Context) => {
   const { userId, id } = await identify(request, context);
   await limitRate(`save:${userId}`, 60, 60);
-  return saveChat(userId, id, (await readBody(request, chatBody)).messages as unknown as ChatMessage[]);
+  const { messages, offset } = await readBody(request, chatBody);
+  return saveChat(userId, id, messages as unknown as ChatMessage[], offset);
 });
 
 export const DELETE = route(async (request, context: Context) => {

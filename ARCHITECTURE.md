@@ -34,6 +34,7 @@ flowchart LR
 | `src/lib/agent.ts`, `src/app/api/chat/route.ts` | Prompt, tool loop, and the code that handles "yes" |
 | `src/lib/models.ts` | Model fallback chain |
 | `src/lib/chats.ts` | Saved chats, readable only by their owner |
+| `src/lib/session-memory.ts` | Shared chat context and live, owner-checked receipts for all models |
 | `src/lib/sift.ts` | Counts and dishes for the landing page, worked out from the dataset with `blockersFor` |
 | `src/components` | The web app |
 | `scripts/eval.ts` | The eval |
@@ -60,6 +61,8 @@ The prompt gives the model three moves.
 Code backs this up. After any cart change, the loop ends and code runs `preview_order`, so a preview always appears even if the model forgets. The loop stops after eight steps.
 
 The model sometimes adds a cuisine filter the user never mentioned, which can hide every valid dish. A prompt rule did not stop it, so code now checks: if a guessed cuisine leaves nothing to order, the search runs again without it.
+
+The browser appends new messages with a count of already saved messages. The server checks that count atomically to prevent stale tabs overwriting a newer turn. Each request combines the owner’s saved history with the live tail, which includes the most recent reply for one-use approval. Chat history survives model changes. Very long sessions preserve all turns in storage and prioritize relevant text, recent messages and receipts within the prompt budget. Only orders referenced by this chat are loaded as receipts. Simple receipt questions can be answered directly even if the model is offline.
 
 Allergies said in chat ("I am allergic to soy") are picked up by code and attached to that message's MCP token, so the server enforces them even though the profile does not list them.
 

@@ -29,7 +29,7 @@ Open **Connect your AI → Chat agents** or select an agent in the model picker.
 - **Antigravity** runs the official CLI. Choose **Continue with Google**, follow the link and paste the code into the private panel. The picker shows the account default and any models the CLI reports.
 - **Pi** and **OpenCode** run with Twiggy’s included Gemini model.
 
-Each turn sends the selected agent recent chat text, food rules, city, cart items and recent dish references. Startup can take several seconds. A failed agent run stays on that agent. The food tools, cart checks and order confirmation stay on Twiggy.
+Each turn uses the current chat’s history, including dish suggestions, cart previews and verified order details, alongside food rules, city and the live cart. Reopening the chat or switching agents keeps that context. For very long sessions, Twiggy prioritizes the latest turns, earlier relevant messages and receipts within a fixed prompt budget. Startup can take several seconds. A failed agent run stays on that agent. The food tools, cart checks and order confirmation stay on Twiggy.
 
 Claude Code and Antigravity each keep a private CLI environment for up to seven days after use. Provider sessions and CLI data can persist there. Open the agent and choose **Disconnect** to remove it. You can also revoke access directly with the provider. Never send login codes in chat.
 

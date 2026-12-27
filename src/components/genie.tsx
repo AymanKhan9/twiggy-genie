@@ -16,8 +16,7 @@ import { Message, orderMessage, type GenieMessage } from "./message";
 import { PastChats } from "./past-chats";
 import { ProfileForm, type ProfileOptions } from "./profile-form";
 
-const HISTORY = 12;
-const SAVED = 40;
+const chatSync = (chat: SavedChat) => ({ count: chat.messages.length, pending: Promise.resolve() });
 
 function chatProblem(error: Error) {
   try {
@@ -62,6 +61,7 @@ export function Genie({ profile, options, initialCart, initialChats, initialChat
   const [draft, setDraft] = useState("");
   const [problem, setProblem] = useState("");
   const unsaved = useRef(false);
+  const sync = useRef(chatSync(initialChat));
   const log = useRef<HTMLDivElement>(null);
   const composer = useRef<HTMLInputElement>(null);
   const accounts = useModelAccounts(profile.userId);
@@ -69,11 +69,12 @@ export function Genie({ profile, options, initialCart, initialChats, initialChat
   const manage = (item?: Choice) => { setInitialChoice(item); setOpen("connect"); };
   const transport = useMemo(() => new DefaultChatTransport<GenieMessage>({
     api: "/api/chat",
-    prepareSendMessagesRequest: ({ messages, headers }) => ({
-      body: { messages: messages.slice(-HISTORY) },
-      headers,
-    }),
-  }), [profile.userId]);
+    prepareSendMessagesRequest: ({ id, messages, headers }) => {
+      // Keep the immediate reply live. Saved previews have no confirmation ID.
+      const offset = Math.min(sync.current.count, Math.max(0, messages.length - 2));
+      return { body: { chatId: id, offset, messages: messages.slice(offset) }, headers };
+    },
+  }), []);
   const { messages, setMessages, sendMessage, status, error, stop } = useChat<GenieMessage>({
     id: chat.id,
     messages: chat.messages,
@@ -94,13 +95,19 @@ export function Genie({ profile, options, initialCart, initialChats, initialChat
   useEffect(() => {
     if (busy || !unsaved.current || messages.length === 0) return;
     unsaved.current = false;
-    api<ChatSummary>(`/api/chats/${chat.id}`, "PUT", { messages: messages.slice(-SAVED) }).then(
-      (saved) => {
-        setChats((current) => [saved, ...current.filter((entry) => entry.id !== saved.id)]);
+    const session = sync.current;
+    session.pending = session.pending.then(async () => {
+      const offset = session.count;
+      if (offset >= messages.length) return;
+      const saved = await api<ChatSummary>(`/api/chats/${chat.id}`, "PUT", { offset, messages: messages.slice(offset) });
+      session.count = messages.length;
+      setChats((current) => [saved, ...current.filter((entry) => entry.id !== saved.id)]);
+      if (sync.current === session) {
         window.history.replaceState(null, "", `/?chat=${saved.id}`);
-      },
-      () => setProblem("This chat could not be saved. Your cart and orders are safe."),
-    );
+      }
+    }).catch((error) => {
+      if (sync.current === session) setProblem(error.code === "CHAT_CHANGED" ? error.message : "This chat could not be saved. Your cart and orders are safe.");
+    });
   }, [busy, messages, chat.id]);
 
   useEffect(() => {
@@ -117,6 +124,8 @@ export function Genie({ profile, options, initialCart, initialChats, initialChat
   };
 
   const show = (next: SavedChat, path: string) => {
+    sync.current = chatSync(next);
+    unsaved.current = false;
     setChat(next);
     setProblem("");
     setOpen(undefined);

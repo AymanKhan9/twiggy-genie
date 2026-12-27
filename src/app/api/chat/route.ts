@@ -3,8 +3,10 @@ import { createUIMessageStream, createUIMessageStreamResponse, isStepCount, stre
 import { randomUUID } from "node:crypto";
 import { z } from "zod";
 import { issueToken, limitRate } from "@/lib/accounts";
-import { confirmationShownIn, cuisineWasGuessed, degradedText, dishesShownIn, instructions, keywordSearch, placedText, previewText, textOf, type ChatMessage } from "@/lib/agent";
+import { confirmationShownIn, cuisineWasGuessed, degradedText, instructions, keywordSearch, placedText, previewText, textOf, type ChatMessage } from "@/lib/agent";
 import { requireProfile } from "@/lib/auth";
+import { restoreMessages } from "@/lib/chats";
+import { conversation, recallOrder, sessionOrders } from "@/lib/session-memory";
 import { RuleError } from "@/lib/errors";
 import { readBody, route } from "@/lib/http";
 import { isApproval, isHinglish } from "@/lib/language";
@@ -18,7 +20,6 @@ import { allergensMentioned } from "@/lib/profile";
 
 export const maxDuration = 120;
 
-const HISTORY = 12;
 const MAX_STEPS = 8;
 const CHAT_TOKEN_MINUTES = 10;
 const MODEL_TIMEOUT = { totalMs: 60_000, chunkMs: 10_000 };
@@ -28,6 +29,8 @@ const endsTurn = new Set(["add_to_cart", "preview_order"]);
 const chatInput = z.object({
   // Older tabs must not accidentally send a device-only request to a hosted model.
   local: z.never({ error: "This connection is no longer available. Reload and choose a model." }).optional(),
+  chatId: z.uuid().optional(),
+  offset: z.int().nonnegative().default(0),
   messages: z.array(z.object({ role: z.enum(["user", "assistant"]), parts: z.array(z.looseObject({ type: z.string() })) })).min(1).max(200),
 });
 
@@ -46,18 +49,31 @@ export const POST = route(async (request) => {
   const owner = request.headers.get("x-model-user");
   if (owner && owner !== profile.userId) throw new RuleError("UNAUTHENTICATED", "Your account changed. Reload the page.");
   await limitRate(`chat:${profile.userId}`, 20, 60);
-  const messages = (await readBody(request, chatInput)).messages.slice(-HISTORY) as ChatMessage[];
+  const input = await readBody(request, chatInput);
+  const messages = await restoreMessages(profile.userId, input.chatId, input.offset, input.messages as ChatMessage[]);
   const latest = messages.at(-1)!;
   if (latest.role !== "user") throw new RuleError("INVALID_INPUT", "The last message must come from the user.");
 
   const userText = textOf(latest);
   const lastReply = messages.at(-2);
   const confirmationId = isApproval(userText) ? confirmationShownIn(lastReply) : undefined;
+  const orders = confirmationId ? new Map() : await sessionOrders(profile.userId, messages);
+  const receipt = recallOrder(userText, orders);
+  if (receipt) {
+    const stream = createUIMessageStream({
+      execute: ({ writer }) => {
+        writer.write({ type: "start" });
+        writeText(writer, receipt);
+        writer.write({ type: "message-metadata", messageMetadata: { models: [], steps: 0, latencyMs: Date.now() - started } });
+      },
+    });
+    return createUIMessageStreamResponse({ stream });
+  }
   const agent = confirmationId ? undefined : await selectHarness(request.headers, profile.userId);
   const selection = confirmationId || agent ? undefined : await chatModels(request.headers, profile.userId);
   const hinglish = isHinglish(userText);
   const userTexts = messages.filter((message) => message.role === "user").map(textOf);
-  const mentioned = userTexts.flatMap(allergensMentioned);
+  const mentioned = [...new Set(userTexts.flatMap(allergensMentioned))];
   const token = await issueToken(profile.userId, CHAT_TOKEN_MINUTES, mentioned);
   const mcp = await createMCPClient({
     transport: {
@@ -105,7 +121,7 @@ export const POST = route(async (request) => {
       if (agent) {
         let turn;
         try {
-          turn = await agent.plan(harnessPrompt(profile, cart, messages), request.signal);
+          turn = await agent.plan(harnessPrompt(profile, cart, messages, orders), request.signal);
         } catch (error) {
           if (!request.signal.aborted) writeText(writer, error instanceof RuleError ? error.message : "The agent could not respond. Reconnect or try again.");
           return;
@@ -125,8 +141,8 @@ export const POST = route(async (request) => {
         maxRetries: 0,
         abortSignal: request.signal,
         timeout: MODEL_TIMEOUT,
-        instructions: instructions(profile, cart, usuals, dishesShownIn(lastReply), hinglish),
-        messages: messages.map((message) => ({ role: message.role, content: textOf(message) || "(no text)" })),
+        instructions: instructions(profile, cart, usuals, hinglish),
+        messages: conversation(messages, orders).map(({ role, text }) => ({ role, content: text })),
         tools: agentTools,
         stopWhen: [
           isStepCount(MAX_STEPS),

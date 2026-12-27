@@ -146,6 +146,6 @@ export function ChatAgents({ accounts, initial, addKey }: { accounts: Accounts; 
         {current.id === item.id ? <span className="agent-in-use"><CheckCircleIcon weight="fill" /> In use</span> : <span className="agent-action">Use <CaretRightIcon /></span>}
       </button>;
     })}
-    <p className="agent-foot">Your chosen agent receives recent messages, food preferences and cart items.</p>
+    <p className="agent-foot">Your agent sees this chat’s messages, dish suggestions and orders, plus your food preferences and current cart.</p>
   </section>;
 }

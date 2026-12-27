@@ -131,7 +131,7 @@
 .sequence > svg { position:absolute; width:min(24vw,320px); opacity:.24; pointer-events:none }
 .sequence > svg * { fill:none; stroke:var(--mint) }
 .sequence > .curry-leaves { left:auto; bottom:auto; right:-14%; top:-8%; transform:rotate(85deg) }
-.sequence > .chilli { top:auto; bottom:-48px; left:-20%; transform:rotate(-16deg); z-index:auto }
+.sequence > .chilli { top:auto; bottom:-80px; left:-20%; transform:rotate(-16deg); z-index:auto }
 .turns h2 span { color:var(--turmeric) }
 .sequence ol {
   --answer:68px;
@@ -163,17 +163,24 @@
 .genie-reply svg { color:var(--turmeric); flex:none; width:40px; height:40px }
 .genie-reply svg path:last-child { stroke:var(--leaf) }
 .sequence .past-reply { display:none }
-@media (min-width:897px) {
-  /* Reserve three short answers so the heading stays put as the thread grows. */
-  .sequence ol { min-height:calc(4 * 52px + 3 * (12px + 36px) + var(--answer)) }
-  .sequence li { align-self:start }
-  .sequence li:has(.past-reply) { margin-bottom:36px }
+@media (min-width:897px), (min-width:360px) and (max-width:767px) and (min-height:840px) {
   .sequence .past-reply {
     display:flex; position:absolute; inset:100% 0 auto; height:36px; margin:0;
     align-items:center; gap:8px; font-size:16px; color:var(--mint);
   }
   .past-reply svg { width:24px; height:24px; flex:none }
   .past-reply svg path:last-child { stroke:var(--leaf) }
+}
+@media (min-width:897px) {
+  /* The 36px answer and 12px gap stay reserved as each reply arrives. */
+  .sequence ol { row-gap:48px }
+  .sequence li[data-upcoming=true] { transform:translateY(calc(var(--answer) - 36px)) }
+}
+@media (min-width:360px) and (max-width:767px) and (min-height:840px) {
+  .sequence ol { padding-top:28px }
+  .sequence li:has(~ li [aria-pressed=true]) { transform:translateY(-28px) }
+  .sequence li:not(:has(+ li [aria-pressed=true])) .past-reply { display:none }
+  .sequence .past-reply { height:28px; font-size:14px }
 }
 
 @keyframes reply { from { transform:translateX(-12px); opacity:.5 } }
@@ -387,7 +394,12 @@
   to { transform:perspective(1400px) rotateY(0) }
 }
 @keyframes trace-menu { from { transform:rotate(-85deg) } to { transform:rotate(255deg) } }
-@keyframes settle { from { transform:rotate(-3.5deg) } to { transform:rotate(-1.25deg) } }
+@keyframes settle {
+  from { transform:rotate(-4.5deg) }
+  45% { transform:rotate(-2deg) }
+  55% { transform:rotate(1.5deg) }
+  to { transform:rotate(2.5deg) }
+}
 @keyframes lift-type { from { transform:translateY(.16em); opacity:.3 } }
 @keyframes set-plate { from { scale:.93; rotate:-8deg } }
 @keyframes spread-cloth { to { translate:0 9% } }
@@ -398,7 +410,7 @@
 @keyframes draw-route { from { transform:translateX(0) } to { transform:translateX(340px) } }
 @keyframes lift-chat { from { transform:translateY(24px) } }
 @keyframes zoom-tiffin { from { scale:1.045 } }
-@keyframes offer-plate { from { transform:rotate(-66deg) scale(.72) } }
+@keyframes offer-plate { from { transform:rotate(-84deg) scale(.72) } }
 @keyframes arrive-at-table { from { transform:translateY(24px) } }
 @keyframes pass-order { to { transform:translateX(-32%) } }
 @keyframes print-ticket { from { transform:translateY(12%) rotate(-6deg) } }

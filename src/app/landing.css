@@ -182,9 +182,9 @@
 @media (min-width:897px) {
   /* The 36px answer and 12px gap stay reserved as each reply arrives. */
   .sequence ol { row-gap:48px; max-width:464px }
-  .sequence li[data-upcoming=true] { transform:none }
-  .sequence [data-upcoming=true] + [data-upcoming=true] { transform:translateY(-24px) }
-  .sequence [data-upcoming=true] + [data-upcoming=true] + [data-upcoming=true] { transform:translateY(-48px) }
+  .sequence li[data-upcoming=true] { transform:translateY(16px) }
+  .sequence [data-upcoming=true] + [data-upcoming=true] { transform:translateY(-8px) }
+  .sequence [data-upcoming=true] + [data-upcoming=true] + [data-upcoming=true] { transform:translateY(-32px) }
   .sequence .genie-reply { height:auto; top:calc(100% + 8px) }
   .genie-reply svg { width:32px; height:32px }
 }
@@ -437,15 +437,11 @@
 @keyframes arrive-at-table { from { transform:translateY(24px) } }
 @keyframes pass-order { to { transform:translateX(-32%) } }
 @keyframes print-ticket { from { transform:translateY(12%) rotate(-6deg) } }
-@keyframes open-reply { from { transform:scale(var(--reply-scale,.4)) } }
+@keyframes open-reply { from { transform:translateY(4px); opacity:0 } }
 @media (prefers-reduced-motion:no-preference) {
   .sequence li { transition:transform .28s var(--ease) }
-  .sequence :is(.genie-reply,.past-reply) {
-    transform-origin:top left; animation:open-reply .28s var(--ease) backwards;
-  }
-  @media (max-width:896px) {
-    .sequence { --reply-scale:.12 }
-  }
+  /* Keep the same animation when a current answer moves into history. */
+  .sequence li p { animation:open-reply .16s var(--ease) 80ms backwards }
   .hero h1 > span { animation:lift-type .48s var(--ease) backwards }
   .hero h1 > span:last-child { animation-delay:80ms }
   .hero h1 svg, .sift h2 svg { transform-origin:left }

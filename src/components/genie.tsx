@@ -8,7 +8,6 @@ import type { ChatSummary } from "@/lib/chats";
 import type { Profile } from "@/lib/profile";
 import { api, messageOf, type Cart, type Order } from "./api";
 import { Bill } from "./bill";
-import { disconnected, HandoffForm, localFetch, type Handoff } from "./local-agent";
 import { Connect } from "./connect";
 import type { Choice } from "@/lib/model-key";
 import { ModelPicker } from "./model-picker";
@@ -66,12 +65,10 @@ export function Genie({ profile, options, initialCart, initialChats, initialChat
   const log = useRef<HTMLDivElement>(null);
   const composer = useRef<HTMLInputElement>(null);
   const accounts = useModelAccounts(profile.userId);
-  const [handoff, setHandoff] = useState<Handoff>();
-  const [initialChoice, setInitialChoice] = useState<Choice | "local">();
-  const manage = (item?: Choice | "local") => { setInitialChoice(item); setOpen("connect"); };
+  const [initialChoice, setInitialChoice] = useState<Choice>();
+  const manage = (item?: Choice) => { setInitialChoice(item); setOpen("connect"); };
   const transport = useMemo(() => new DefaultChatTransport<GenieMessage>({
     api: "/api/chat",
-    fetch: localFetch(profile.userId, setHandoff, accounts.lostAgent),
     prepareSendMessagesRequest: ({ messages, headers }) => ({
       body: { messages: messages.slice(-HISTORY) },
       headers,
@@ -113,7 +110,6 @@ export function Genie({ profile, options, initialCart, initialChats, initialChat
   const say = (text: string) => {
     if (!text.trim() || busy) return;
     if (!accounts.ready) return setProblem("Please wait while your model settings load.");
-    if (accounts.choice.id === disconnected.id) return manage("local");
     setProblem("");
     setDraft("");
     unsaved.current = true;
@@ -221,7 +217,7 @@ export function Genie({ profile, options, initialCart, initialChats, initialChat
               onAdd={(dish_id) => changeCart({ dish_id })}
             />
           ))}
-          {status === "submitted" && <p className="working">{accounts.choice.provider === "local" && accounts.choice.confirm ? "Approve this request in your terminal" : "Genie is thinking"}</p>}
+          {status === "submitted" && <p className="working">Genie is thinking</p>}
           {(error || problem) && (
             <p className="problem" role="alert">
               {problem || chatProblem(error!)}
@@ -260,9 +256,6 @@ export function Genie({ profile, options, initialCart, initialChats, initialChat
 
       <Bill cart={cart} onChange={changeCart} onPlaced={orderPlaced} />
 
-      {handoff && <Dialog title="Use another agent" onClose={() => handoff.finish("")}>
-        <HandoffForm handoff={handoff} />
-      </Dialog>}
       {open === "profile" && (
         <Dialog title="Your profile" onClose={() => setOpen(undefined)}>
           <ProfileForm profile={profile} options={options} onSaved={() => location.reload()} />

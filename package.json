@@ -4,7 +4,6 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "bridge": "node public/twiggy-bridge.mjs",
     "dev": "next dev",
     "build": "next build",
     "start": "next start",

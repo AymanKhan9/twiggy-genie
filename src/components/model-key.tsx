@@ -3,7 +3,6 @@
 import { CheckIcon, ArrowUpRightIcon, KeyIcon, PlugsConnectedIcon } from "@phosphor-icons/react/ssr";
 import { useEffect, useState, type FormEvent } from "react";
 import { auto, choices, parseModelKey, providers, providerIds, type Choice, type Provider } from "@/lib/model-key";
-import { disconnected, localChoices, manual, unpair, type Selection, type LocalChoice } from "./local-agent";
 import { api, messageOf } from "./api";
 
 const storageKey = (userId: string, provider?: Provider) => `twiggy-model-key:${userId}${provider ? ":" + provider : ""}`;
@@ -20,8 +19,7 @@ function savedModelKey(userId: string, provider?: Provider) {
   }
 }
 
-export function modelHeaders(userId: string, choice?: Selection): Record<string, string> | undefined {
-  if (choice?.provider === "local") return { "x-model-user": userId, "x-local-agent": choice.id, "x-local-label": choice.name };
+export function modelHeaders(userId: string, choice?: Choice) {
   const provider = choice?.provider;
   const saved = provider === "twiggy" ? undefined : savedModelKey(userId, provider);
   const headers: Record<string, string> = { "x-model-user": userId };
@@ -35,7 +33,6 @@ export function modelHeaders(userId: string, choice?: Selection): Record<string,
 
 export function forgetModelKey(userId: string) {
   try {
-    unpair(userId);
     for (const provider of providerIds) sessionStorage.removeItem(storageKey(userId, provider));
     sessionStorage.removeItem(storageKey(userId));
     sessionStorage.removeItem(pending(userId));
@@ -51,10 +48,9 @@ export function useModelAccounts(userId: string, linkedRouter = false) {
   const [canSave, setCanSave] = useState(false);
   const [ready, setReady] = useState(false);
   const [problem, setProblem] = useState("");
-  const [agents, setAgents] = useState<LocalChoice[]>([]);
-  const [choice, setChoice] = useState<Selection>(auto);
+  const [choice, setChoice] = useState(auto);
 
-  const select = (next: Selection) => {
+  const select = (next: Choice) => {
     setChoice(next);
     try { localStorage.setItem(preference(userId), next.id); } catch {}
   };
@@ -68,28 +64,20 @@ export function useModelAccounts(userId: string, linkedRouter = false) {
     }
     const local = providerIds.filter((id) => savedModelKey(userId, id)?.provider === id);
     setTab(local);
-    let preferred = legacy?.provider as string | undefined;
-    try { preferred = localStorage.getItem(preference(userId)) ?? preferred; } catch {}
-    if (preferred?.includes(":")) setChoice(disconnected);
-    localChoices(userId).then(installed => {
-      if (!active) return;
-      setAgents(installed);
-      const next = installed.find(item => item.id === preferred);
-      if (next) setChoice(current => current.id === disconnected.id ? next : current);
-    }).catch(() => { if (active) unpair(userId); });
-    api<Links>("/api/model-key").then(data => {
+    api<Links>("/api/model-key").then((data) => {
       if (!active) return;
       if (data.userId !== userId) throw new Error("Account changed. Reload this page.");
       setAccount(data.linked);
       setCanSave(data.canSave);
-      let id = preferred;
+      let id = legacy?.provider ?? "";
+      try { id = localStorage.getItem(preference(userId)) ?? id; } catch {}
       if (linkedRouter && data.linked.includes("openrouter")) {
         const requested = sessionStorage.getItem(pending(userId));
         sessionStorage.removeItem(pending(userId));
         if (choices.some((item) => item.provider === "openrouter" && item.id === requested)) id = requested!;
       }
-      const next = [manual, ...choices].find((item) => item.id === id);
-      if (next && (next.provider === "local" || next.provider === "twiggy" || local.includes(next.provider) || data.linked.includes(next.provider))) select(next);
+      const next = choices.find((item) => item.id === id);
+      if (next && (next.provider === "twiggy" || local.includes(next.provider) || data.linked.includes(next.provider))) select(next);
     }).catch(() => {
       if (active) setProblem("Could not load saved connections. Reload to try again.");
     }).finally(() => { if (active) setReady(true); });
@@ -102,11 +90,7 @@ export function useModelAccounts(userId: string, linkedRouter = false) {
     if (mode !== "remove") select(requested?.provider === provider ? requested : choices.find((item) => item.provider === provider)!);
     else if (choice.provider === provider) select(auto);
   };
-  const lostAgent = () => {
-    setAgents([]);
-    setChoice(current => current.provider === "local" && current.id !== manual.id ? disconnected : current);
-  };
-  return { userId, lostAgent, agents, setAgents, account, tab, canSave, ready, problem, choice, select, update };
+  return { userId, account, tab, canSave, ready, problem, choice, select, update };
 }
 
 export type Accounts = ReturnType<typeof useModelAccounts>;

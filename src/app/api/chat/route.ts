@@ -9,7 +9,6 @@ import { RuleError } from "@/lib/errors";
 import { readBody, route } from "@/lib/http";
 import { isApproval, isHinglish } from "@/lib/language";
 import { handleMcp } from "@/lib/mcp";
-import { localLabel, localPrompt, parseLocalTurn, runLocalTurn } from "@/lib/local-turn";
 import { modelChain } from "@/lib/models";
 import { chatModels } from "@/lib/chat-model";
 import { usualDishes, viewCart } from "@/lib/orders";
@@ -25,7 +24,8 @@ const MODEL_TIMEOUT = { totalMs: 60_000, chunkMs: 10_000 };
 const endsTurn = new Set(["add_to_cart", "preview_order"]);
 
 const chatInput = z.object({
-  local: z.object({ label: localLabel, action: z.unknown().optional(), latency: z.number().int().min(0).max(3600000).optional() }).optional(),
+  // Older tabs must not accidentally send a device-only request to a hosted model.
+  local: z.never({ error: "This connection is no longer available. Reload and choose a model." }).optional(),
   messages: z.array(z.object({ role: z.enum(["user", "assistant"]), parts: z.array(z.looseObject({ type: z.string() })) })).min(1).max(200),
 });
 
@@ -43,25 +43,15 @@ export const POST = route(async (request) => {
   const profile = await requireProfile(request.headers);
   const owner = request.headers.get("x-model-user");
   if (owner && owner !== profile.userId) throw new RuleError("UNAUTHENTICATED", "Your account changed. Reload the page.");
-  const body = await readBody(request, chatInput);
-  const messages = body.messages.slice(-HISTORY) as ChatMessage[];
+  await limitRate(`chat:${profile.userId}`, 20, 60);
+  const messages = (await readBody(request, chatInput)).messages.slice(-HISTORY) as ChatMessage[];
   const latest = messages.at(-1)!;
   if (latest.role !== "user") throw new RuleError("INVALID_INPUT", "The last message must come from the user.");
 
   const userText = textOf(latest);
   const lastReply = messages.at(-2);
   const confirmationId = isApproval(userText) ? confirmationShownIn(lastReply) : undefined;
-  const local = body.local;
-  if (local && (owner !== profile.userId || request.headers.has("authorization"))) {
-    throw new RuleError("UNAUTHENTICATED", "Sign in to use local agents.");
-  }
-  if (local && !confirmationId && local.action === undefined) {
-    await limitRate(`local-prompt:${profile.userId}`, 20, 60);
-    return Response.json({ prompt: localPrompt(profile, await viewCart(profile), messages) }, { headers: { "Cache-Control": "no-store" } });
-  }
-  await limitRate(`chat:${profile.userId}`, 20, 60);
-  const turn = local && !confirmationId ? parseLocalTurn(local.action) : undefined;
-  const selection = confirmationId || turn ? undefined : await chatModels(request.headers, profile.userId);
+  const selection = confirmationId ? undefined : await chatModels(request.headers, profile.userId);
   const hinglish = isHinglish(userText);
   const userTexts = messages.filter((message) => message.role === "user").map(textOf);
   const mentioned = userTexts.flatMap(allergensMentioned);
@@ -105,14 +95,6 @@ export const POST = route(async (request) => {
         const result = await runTool("place_order", { confirmation_id: confirmationId });
         writeText(writer, placedText(result, hinglish));
         writer.write({ type: "message-metadata", messageMetadata: { models: [], steps: 0, latencyMs: Date.now() - started } });
-        return;
-      }
-
-      if (turn && local) {
-        writeText(writer, await runLocalTurn(turn, runTool, hinglish));
-        writer.write({ type: "message-metadata", messageMetadata: {
-          models: [local.label], steps: 1, latencyMs: Date.now() - started + (local.latency ?? 0),
-        } });
         return;
       }
 

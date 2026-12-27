@@ -4,7 +4,6 @@ import { useEffect, useState } from "react";
 import { agents, agentSetup, type Agent } from "@/lib/agent-setup";
 import { api, messageOf } from "./api";
 import type { Choice } from "@/lib/model-key";
-import { LocalAgents } from "./local-agent";
 import { ModelKey, type Accounts } from "./model-key";
 
 function Snippet({ label, text }: { label: string; text: string }) {
@@ -116,8 +115,7 @@ function Assistant({ active }: { active: boolean }) {
 
   return (
     <section className="connect">
-      <h2>Order inside your agent</h2>
-      <p>To use an agent as the model in this chat, choose Local agents.</p>
+      <h2>Connect your agent to Twiggy</h2>
       <fieldset>
         <legend>Which app do you use?</legend>
         <div className="choices agent-choices">
@@ -148,18 +146,16 @@ function Assistant({ active }: { active: boolean }) {
   );
 }
 
-export function Connect({ accounts, initial }: { accounts: Accounts; initial?: Choice | "local" }) {
-  const [mode, setMode] = useState<"mcp" | "key" | "local">(initial === "local" ? "local" : "key");
+export function Connect({ accounts, initial }: { accounts: Accounts; initial?: Choice }) {
+  const [mode, setMode] = useState<"mcp" | "key">("key");
   return (
     <div className="connections">
       <div className="modes" role="group" aria-label="AI setup">
         <button type="button" aria-pressed={mode === "key"} onClick={() => setMode("key")}>Providers</button>
-        <button type="button" aria-pressed={mode === "local"} onClick={() => setMode("local")}>Local agents</button>
         <button type="button" aria-pressed={mode === "mcp"} onClick={() => setMode("mcp")}>MCP agents</button>
       </div>
-      {mode === "local" && <LocalAgents accounts={accounts} />}
       <div hidden={mode !== "mcp"}><Assistant active={mode === "mcp"} /></div>
-      <div hidden={mode !== "key"}><ModelKey accounts={accounts} initial={initial === "local" ? undefined : initial} /></div>
+      <div hidden={mode !== "key"}><ModelKey accounts={accounts} initial={initial} /></div>
     </div>
   );
 }

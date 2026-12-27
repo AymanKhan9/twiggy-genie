@@ -23,8 +23,8 @@ export default async function LoginPage() {
           Twiggy Genie
         </Link>
         <section aria-labelledby="try">
-          <h1 id="try">Try it as someone else</h1>
-          <p>Three sample people with strict food rules. No account needed.</p>
+          <h1 id="try">Who’s hungry?</h1>
+          <p>Pick a sample profile or use your own account.</p>
           <Personas personas={personas} />
         </section>
         <LoginForm />

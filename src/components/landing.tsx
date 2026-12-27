@@ -1,33 +1,22 @@
-import { GithubLogoIcon, LockKeyIcon } from "@phosphor-icons/react/ssr";
+import { ArrowRightIcon, CaretRightIcon, GithubLogoIcon, LockKeyIcon } from "@phosphor-icons/react/ssr";
 import Image from "next/image";
 import Link from "next/link";
-import type { CSSProperties } from "react";
+import { MenuStory } from "./menu-story";
+import { FoodPhoto } from "./food-photo";
 import { personas } from "@/lib/personas";
-import { siftCounts, siftWall } from "@/lib/sift";
-import appDark from "../../public/app-dark.webp";
-import appLight from "../../public/app-light.webp";
+import { siftCounts, examples } from "@/lib/sift";
 import thali from "../../public/thali.jpg";
 import tiffin from "../../public/tiffin.jpg";
 import { AgentExample } from "./agent-example";
 import { DishMark } from "./dish-mark";
 import { Personas } from "./personas";
 
-const cuts = [
-  { title: "dishes on Bengaluru menus.", note: "Asha is hungry and wants something spicy under ₹300." },
-  { title: "are vegetarian.", note: "She eats veg, so meat and egg are gone." },
-  { title: "have no peanuts.", note: "She is allergic. The server refuses these even if the AI asks for them." },
-  { title: "are from open kitchens.", note: "A closed restaurant cannot take an order." },
-  { title: "are spicy and under ₹300.", note: "Now Genie picks one and shows her the bill." },
-];
-
 const turns = [
-  { said: "Kuch spicy under 300", done: "Finds a dish near you and puts it in the cart." },
-  { said: "Make it two", done: "Changes the quantity and nothing else." },
-  { said: "Swap it for something milder", done: "Finds a gentler dish that still fits your rules." },
-  { said: "Haan, order karo", done: "Only now is the order placed." },
+  ["Kuch spicy under 300", "Genie finds a dish that fits your rules."],
+  ["Make it two", "Only the quantity and total change."],
+  ["Something milder?", "Genie finds a gentler option and shows the new bill."],
+  ["Haan, order karo", "You approve the exact cart before Genie places the order."],
 ];
-
-const stage = (index: number) => ({ "--stage": index }) as CSSProperties;
 
 export function Landing() {
   return (
@@ -49,9 +38,9 @@ export function Landing() {
         <section className="hero">
           <div className="hero-copy">
             <h1>Order dinner by saying it.</h1>
-            <p>Genie knows your diet, allergies and budget, and never orders until you say yes.</p>
+            <p>Genie knows your diet, allergies and budget. It never orders until you say yes.</p>
             <a href="#start" className="button primary">
-              Try it now
+              Try it now <ArrowRightIcon size={20} />
             </a>
           </div>
           <div className="hero-plate">
@@ -59,56 +48,35 @@ export function Landing() {
           </div>
         </section>
 
-        <section className="sift" id="rules" aria-label="How Genie narrows a menu">
-          <div className="sift-stage">
-            <ol className="cuts">
-              {cuts.map((cut, index) => (
-                <li key={cut.title} style={stage(index)}>
-                  <h2>
-                    <b>{siftCounts[index]}</b> {cut.title}
-                  </h2>
-                  <p>{cut.note}</p>
-                </li>
-              ))}
-            </ol>
-            <ul className="wall" aria-hidden="true">
-              {siftWall.map((dish) => (
-                <li key={dish.id} className={dish.removed === 5 ? "kept" : "cut"} style={stage(dish.removed)}>
-                  <DishMark type={dish.type} />
-                  {dish.name}
-                </li>
-              ))}
-            </ul>
-          </div>
-        </section>
+        <MenuStory counts={siftCounts} examples={examples} />
 
         <section className="turns">
-          <h2>Change your mind as often as you like.</h2>
-          <ol>
-            {turns.map((turn) => (
-              <li key={turn.said}>
-                <q>{turn.said}</q>
-                <p>{turn.done}</p>
-              </li>
-            ))}
-          </ol>
+          <div className="sequence">
+            <h2>Change your mind as often as you like.</h2>
+            <ol>{turns.map(([said, done]) => <li key={said}><q>{said}</q><p>{done}</p></li>)}</ol>
+          </div>
         </section>
 
         <section className="proof">
           <h2>Nothing happens behind your back.</h2>
-          <p>Every search, cart change and refusal is written in the chat. Open any line to see the exact call.</p>
-          <picture className="proof-shot">
-            <Image className="on-light" src={appLight} alt="Genie finding a spicy dish, with the bill beside the chat" sizes="(max-width: 80rem) 100vw, 76rem" />
-            <Image className="on-dark" src={appDark} alt="Genie finding a spicy dish, with the bill beside the chat" sizes="(max-width: 80rem) 100vw, 76rem" />
-          </picture>
+          <p>Check the dish, price and delivery details. Open each step to see what Genie checked for Asha.</p>
+          <div className="sample">
+            <FoodPhoto name={examples[4]!.name} />
+            <div>
+              <h3><DishMark type="veg" /> {examples[4]!.name} <span>₹{examples[4]!.price}</span></h3>
+              <p>{examples[4]!.restaurant}, Bengaluru</p>
+              <details open><summary><CaretRightIcon size={20} />Checked her food rules</summary><p>Vegetarian, with dairy listed. No peanuts listed. Dishes that break her rules are blocked.</p></details>
+              <details><summary><CaretRightIcon size={20} />Checked her budget</summary><p>One serving costs ₹{examples[4]!.price} with free delivery. That’s ₹{300 - examples[4]!.price} below her ₹300 request.</p></details>
+              <details><summary><CaretRightIcon size={20} />Waiting for her yes</summary><p>Only Asha can approve this bill. Changing the cart means she’ll need to approve it again.</p></details>
+            </div>
+          </div>
         </section>
 
         <section className="mcp" id="mcp">
           <div className="mcp-copy">
-            <h2>Already have an AI? Let it order.</h2>
+            <h2>Bring your own AI.</h2>
             <p>
-              Use Gemini CLI, Codex, Pi, OpenClaw or another MCP client. Get a personal token under “Connect your AI”
-              when you sign up or from the chat sidebar.
+              Use Gemini CLI, Codex, Pi, OpenClaw or another MCP client. Get your personal token in “Connect your AI” after signup.
             </p>
             <AgentExample />
           </div>
@@ -127,7 +95,7 @@ export function Landing() {
               <h3>Order</h3>
               <code>preview_order</code>
               <p>
-                <LockKeyIcon size={20} weight="fill" /> Gives a one-time confirmation id. Without it, no order.
+                <LockKeyIcon size={20} /> Each order needs a one-time confirmation ID for that exact cart.
               </p>
               <code>place_order</code>
               <code>track_order</code>

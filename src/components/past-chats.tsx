@@ -3,6 +3,7 @@
 import { BrainIcon, SidebarSimpleIcon, PlugsConnectedIcon, PlusIcon, SignOutIcon, SlidersHorizontalIcon, TrashIcon, XIcon } from "@phosphor-icons/react/ssr";
 import type { ChatSummary } from "@/lib/chats";
 import type { Profile } from "@/lib/profile";
+import { useDrawer } from "./use-drawer";
 import { readable } from "./api";
 
 const day = new Intl.DateTimeFormat("en-IN", { day: "numeric", month: "short" });
@@ -35,14 +36,15 @@ type Props = {
 
 export function PastChats(props: Props) {
   const { profile, chats, currentId, busy, open } = props;
+  const drawer = useDrawer(open, 80, props.onClose);
   const toggle = props.collapsed ? "Expand sidebar" : "Collapse sidebar";
   const groups = Map.groupBy(chats, (chat) => groupOf(chat.updatedAt));
-  const limits = [readable(profile.diet), ...profile.allergens.map((allergen) => `no ${readable(allergen)}`), profile.city, `₹${profile.budget}`];
+  const limits = [readable(profile.diet), ...profile.allergens.map((allergen) => `no ${readable(allergen)}`), `₹${profile.budget}`];
 
   return (
     <>
-      {open && <button className="scrim" aria-label="Close past chats" onClick={props.onClose} />}
-      <aside className={open ? "past open" : "past"} aria-label="Past chats">
+      {open && <button className="scrim" tabIndex={-1} aria-label="Close past chats" onClick={props.onClose} />}
+      <aside ref={drawer} className={open ? "past open" : "past"} aria-label="Past chats">
         <header>
           <p className="wordmark">Twiggy Genie</p>
           <button className="icon sidebar-toggle" onClick={props.onToggle} title={toggle} aria-label={toggle}
@@ -85,7 +87,8 @@ export function PastChats(props: Props) {
           <button className="limits" title="Edit your food rules" onClick={props.onProfile} aria-label="Edit your food rules">
             <strong>{profile.name}</strong>
             <SlidersHorizontalIcon size={18} />
-            <span>{limits.join(", ")}</span>
+            <span className="sidebar-details">{limits.join(" · ")}</span>
+            <span className="sidebar-place">{profile.city}</span>
           </button>
           <button onClick={props.onMemory} title="Food memory" aria-label="Food memory">
             <BrainIcon size={18} /> <span>Food memory</span>

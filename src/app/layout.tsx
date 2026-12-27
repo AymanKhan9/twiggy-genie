@@ -1,8 +1,10 @@
 import type { Metadata, Viewport } from "next";
-import { Anek_Latin } from "next/font/google";
+import { Anek_Latin, Geist } from "next/font/google";
 import "./globals.css";
+import "./menu.css";
 
-const anek = Anek_Latin({ subsets: ["latin", "latin-ext"], axes: ["wdth"], variable: "--font-anek" });
+const geist = Geist({ subsets: ["latin"], variable: "--font-geist" });
+const anek = Anek_Latin({ subsets: ["latin"], axes: ["wdth"], variable: "--font-anek" });
 
 export const metadata: Metadata = {
   title: "Twiggy Genie",
@@ -10,15 +12,12 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
-  themeColor: [
-    { media: "(prefers-color-scheme: light)", color: "#f1f4f2" },
-    { media: "(prefers-color-scheme: dark)", color: "#0e1613" },
-  ],
+  themeColor: "#fffdf6",
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en" className={anek.variable}>
+    <html lang="en" className={anek.variable + " " + geist.variable}>
       <body>{children}</body>
     </html>
   );

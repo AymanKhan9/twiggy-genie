@@ -5,18 +5,23 @@ import { agents, agentSetup, type Agent } from "@/lib/agent-setup";
 
 export function AgentExample() {
   const [app, setApp] = useState<Agent>("Codex");
+  const [copied, setCopied] = useState("");
   const setup = agentSetup(app, "https://twiggy-genie-nu-ten.vercel.app/mcp", "YOUR_TOKEN");
   return (
     <div className="agent-example">
       <label>
         Setup example
-        <select value={app} onChange={(event) => setApp(event.target.value as Agent)}>
+        <select value={app} onChange={(event) => { setCopied(""); setApp(event.target.value as Agent); }}>
           {agents.map((name) => <option key={name}>{name}</option>)}
         </select>
       </label>
       {setup.snippets.map(({ label, text }) => (
         <div key={label}>
-          <h3>{label}</h3>
+          <h3>{label}<button onClick={async () => {
+            try { await navigator.clipboard.writeText(text); setCopied(text); }
+            catch { setCopied("failed"); }
+          }}>{copied === text ? "Copied" : "Copy"}</button></h3>
+          {copied === "failed" && <p role="alert">Select and copy the command below.</p>}
           <pre>{text}</pre>
         </div>
       ))}

@@ -49,7 +49,7 @@ export function ModelPicker({ accounts, busy, manage }: Props) {
       <button type="button" ref={trigger} aria-label={`Choose model, ${choice.native || choice.harness ? "Agent" : label(choice.provider)} ${choice.name}`}
         aria-haspopup="dialog" aria-expanded={open} disabled={busy || !accounts.ready}
         onClick={() => { setSearch(""); setIndex(Math.max(0, options.findIndex(c => c.id === choice.id))); setOpen(!open); }}>
-        <span>{choice.native || choice.harness ? "Agent" : choice.provider === "gemini" ? "Google" : label(choice.provider)}</span> {choice.name} <CaretUpDownIcon />
+        <span>{choice.native || choice.harness ? "Agent" : choice.provider === "gemini" ? "Google" : label(choice.provider)}</span> <b>{choice.name}</b> <CaretUpDownIcon />
       </button>
       {open && (
         <div className="model-menu" role="dialog" aria-label="Choose model">

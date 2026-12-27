@@ -2,12 +2,13 @@
 
 import { useChat } from "@ai-sdk/react";
 import { DefaultChatTransport } from "ai";
-import { ArrowUpIcon, ListIcon, NotePencilIcon, StopIcon, XIcon } from "@phosphor-icons/react/ssr";
+import { ArrowUpIcon, ArrowRightIcon, WarningCircleIcon, MapPinIcon, SlidersHorizontalIcon, ListIcon, NotePencilIcon, StopIcon, XIcon } from "@phosphor-icons/react/ssr";
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import type { ChatSummary } from "@/lib/chats";
 import type { Profile } from "@/lib/profile";
 import { api, messageOf, type Cart, type Order } from "./api";
-import { Bill } from "./bill";
+import { FoodPhoto } from "./food-photo";
+import { Bill, readableDiet } from "./bill";
 import { Connect } from "./connect";
 import type { Choice } from "@/lib/model-key";
 import { ModelPicker } from "./model-picker";
@@ -21,9 +22,10 @@ const chatSync = (chat: SavedChat) => ({ count: chat.messages.length, pending: P
 
 function chatProblem(error: Error) {
   try {
-    return JSON.parse(error.message).error.message as string;
+    const message = JSON.parse(error.message).error.message as string;
+    return message.replace(" Your cart is safe, so please try again.", "");
   } catch {
-    return "Genie could not be reached. Your cart is safe, so please try again.";
+    return "Genie could not be reached.";
   }
 }
 
@@ -54,6 +56,17 @@ type Props = {
   suggestions: string[];
 };
 
+function suggestionDish(text: string) {
+  if (text.startsWith("My usual")) return text;
+  if (/biryan/i.test(text)) return "Biryani";
+  if (/breakfast/i.test(text)) return "Idli";
+  if (/chaat/i.test(text)) return "Bhel Puri";
+  if (/chatpata|snack/i.test(text)) return "Pav Bhaji";
+  if (/dinner under/i.test(text)) return "Kadai Paneer";
+  if (/spicy/i.test(text)) return "Veg Manchurian";
+  return text;
+}
+
 export function Genie({ profile, options, initialCart, initialChats, initialChat, suggestions }: Props) {
   const [cart, setCart] = useState(initialCart);
   const [chats, setChats] = useState(initialChats);
@@ -68,6 +81,8 @@ export function Genie({ profile, options, initialCart, initialChats, initialChat
     setCollapsed(!collapsed);
     try { localStorage.setItem(sidebarKey, collapsed ? "expanded" : "collapsed"); } catch {}
   };
+  const [tracked, setTracked] = useState<Order>();
+  const [changing, setChanging] = useState(false);
   const [draft, setDraft] = useState("");
   const [problem, setProblem] = useState("");
   const unsaved = useRef(false);
@@ -85,13 +100,18 @@ export function Genie({ profile, options, initialCart, initialChats, initialChat
       return { body: { chatId: id, offset, messages: messages.slice(offset) }, headers };
     },
   }), []);
-  const { messages, setMessages, sendMessage, status, error, stop } = useChat<GenieMessage>({
+  const { messages, setMessages, sendMessage, status, error, clearError, stop } = useChat<GenieMessage>({
     id: chat.id,
     messages: chat.messages,
     transport,
   });
   const busy = status === "submitted" || status === "streaming";
 
+  const latestOrderIndex = messages.findLastIndex(message => message.parts.some(part =>
+    part.type === "dynamic-tool" && ["place_order", "track_order", "cancel_order"].includes(part.toolName)
+    && part.state === "output-available" && (part.output as any)?.structuredContent?.order_id));
+  const last = messages.at(-1);
+  const failedText = error && last?.role === "user" ? last.parts.find(part => part.type === "text")?.text : undefined;
   const refreshCart = useCallback(() => api<Cart>("/api/cart").then(setCart, () => {}), []);
 
   const toolsDone = messages
@@ -121,8 +141,8 @@ export function Genie({ profile, options, initialCart, initialChats, initialChat
   }, [busy, messages, chat.id]);
 
   useEffect(() => {
-    log.current?.scrollTo({ top: log.current.scrollHeight, behavior: "smooth" });
-  }, [messages, busy]);
+    log.current?.scrollTo({ top: log.current.scrollHeight, behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth" });
+  }, [messages, busy, problem, error]);
 
   const say = (text: string) => {
     if (!text.trim() || busy) return;
@@ -136,6 +156,8 @@ export function Genie({ profile, options, initialCart, initialChats, initialChat
   const show = (next: SavedChat, path: string) => {
     sync.current = chatSync(next);
     unsaved.current = false;
+    setTracked(undefined);
+    clearError();
     setChat(next);
     setProblem("");
     setOpen(undefined);
@@ -166,11 +188,15 @@ export function Genie({ profile, options, initialCart, initialChats, initialChat
   };
 
   const changeCart = async (change: { dish_id: string; quantity?: number; action?: "add" | "set" | "remove" }) => {
+    if (changing) return;
+    setChanging(true);
     setProblem("");
     try {
       setCart(await api<Cart>("/api/cart", "POST", change));
     } catch (reason) {
       setProblem(messageOf(reason));
+    } finally {
+      setChanging(false);
     }
   };
 
@@ -185,6 +211,13 @@ export function Genie({ profile, options, initialCart, initialChats, initialChat
     forgetModelKey(profile.userId);
     location.assign("/");
   };
+
+  const miniRules = (
+    <button className="mini-rules" onClick={() => setOpen("profile")} aria-label="Edit diet, allergies and budget">
+      {[readableDiet(profile), ...profile.allergens.map(a => "No " + a.replaceAll("_", " ")), "₹" + profile.budget + " budget"].join(" · ")}
+      <SlidersHorizontalIcon size={18} />
+    </button>
+  );
 
   return (
     <div className={collapsed ? "app collapsed" : "app"}>
@@ -219,30 +252,52 @@ export function Genie({ profile, options, initialCart, initialChats, initialChat
         <div className="log" ref={log} aria-live="polite">
           {messages.length === 0 && (
             <div className="hello">
-              <h1>What are you eating, {profile.name}?</h1>
-              <p>Say a dish, a mood, a price or a time. English or Hinglish, both work.</p>
-              <ul>
-                {suggestions.map((text) => (
-                  <li key={text}>
-                    <button onClick={() => say(text)}>{text}</button>
-                  </li>
-                ))}
-              </ul>
+              <div className="place"><MapPinIcon size={20} />{profile.area}, {profile.city}</div>
+              <h1>What are you craving, <span>{profile.name}?</span></h1>
+              <p>Tell Genie in English or Hinglish. You’ll see the bill before you order.</p>
+              {miniRules}
+              <div className="daily">
+                <div className="daily-plate" aria-hidden />
+                <ul>
+                  {suggestions.map((text) => (
+                    <li key={text}>
+                      <button disabled={!accounts.ready} onClick={() => say(text)}>
+                        <FoodPhoto name={suggestionDish(text)} />
+                        <span>{text.startsWith("Order 10") && <small>Try the budget check</small>}{text}</span><ArrowRightIcon size={20} />
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              </div>
             </div>
           )}
           {messages.map((message, index) => (
             <Message
               key={message.id}
               message={message}
+              unanswered={messages[index + 1]?.role === "user"}
               current={index === messages.length - 1 && !busy}
+              cart={cart}
+              allergies={profile.allergens}
+              rules={miniRules}
+              onTrack={index === latestOrderIndex ? setTracked : undefined}
+              pastOffers={index < latestOrderIndex}
+              changing={changing}
               onSay={say}
               onAdd={(dish_id) => changeCart({ dish_id })}
             />
           ))}
-          {status === "submitted" && <p className="working">{accounts.choice.native || accounts.choice.harness ? "Running " + accounts.choice.name + "…" : "Genie is thinking"}</p>}
+          {status === "submitted" && <p className="working" role="status">{accounts.choice.native || accounts.choice.harness ? "Running " + accounts.choice.name + "…" : "Genie is thinking…"}<span aria-hidden /></p>}
           {(error || problem) && (
             <p className="problem" role="alert">
-              {problem || chatProblem(error!)}
+              <span><WarningCircleIcon size={20} />{problem || chatProblem(error!)}</span>
+              {!problem && failedText && !draft && (
+                <button className="retry" onClick={() => {
+                  setDraft(failedText);
+                  clearError();
+                  composer.current?.focus();
+                }}>Edit and retry</button>
+              )}
             </p>
           )}
         </div>
@@ -258,9 +313,8 @@ export function Genie({ profile, options, initialCart, initialChats, initialChat
               value={draft}
               onChange={(event) => setDraft(event.target.value)}
               aria-label="Message Genie"
-              placeholder="Kuch spicy under 300"
+              placeholder={cart.items.length ? "Change your order…" : tracked ? "Ask about your order…" : messages.length ? "What else would you like?" : "Kuch spicy under ₹300"}
               maxLength={1000}
-              autoFocus
             />
             <ModelPicker accounts={accounts} busy={busy} manage={manage} />
             {busy ? (
@@ -268,7 +322,7 @@ export function Genie({ profile, options, initialCart, initialChats, initialChat
                 <StopIcon size={20} weight="fill" />
               </button>
             ) : (
-              <button className="icon primary" aria-label="Send" disabled={!draft.trim()}>
+              <button className="icon primary" aria-label="Send" disabled={!draft.trim() || !accounts.ready}>
                 <ArrowUpIcon size={20} weight="bold" />
               </button>
             )}
@@ -276,7 +330,16 @@ export function Genie({ profile, options, initialCart, initialChats, initialChat
         </div>
       </main>
 
-      <Bill cart={cart} onChange={changeCart} onPlaced={orderPlaced} />
+      <Bill
+        onEditRules={() => setOpen("profile")}
+        refreshCart={refreshCart}
+        profile={profile}
+        tracked={tracked}
+        changing={changing}
+        cart={cart}
+        onChange={changeCart}
+        onPlaced={orderPlaced}
+      />
 
       {open === "memory" && (
         <Dialog title="Food memory" onClose={() => setOpen(undefined)}>

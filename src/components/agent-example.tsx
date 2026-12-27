@@ -10,11 +10,15 @@ export function AgentExample() {
   return (
     <div className="agent-example">
       <label>
-        Setup example
+        Your assistant
         <select value={app} onChange={(event) => { setCopied(""); setApp(event.target.value as Agent); }}>
           {agents.map((name) => <option key={name}>{name}</option>)}
         </select>
       </label>
+      <p>{setup.instructions}</p>
+      {setup.snippets.some(snippet => snippet.text.includes("YOUR_TOKEN")) && (
+        <p>Replace <code>YOUR_TOKEN</code> with a private token from Connect your AI → MCP agents. Only share it with an assistant you trust.</p>
+      )}
       {setup.snippets.map(({ label, text }) => (
         <div key={label}>
           <h3>{label}<button onClick={async () => {

@@ -18,6 +18,12 @@ Keep /, /login, /welcome, /codex, /oauth/authorize, #rules, #mcp and #start, the
 
 ## Rules
 
+### Landing story
+
+Use one order from Asha’s first request through the bill. A turmeric cover, a cream menu, a leaf-green table and a torn paper bill mark each chapter. Draw the steaming bowl, chilli, curry leaves and brush strokes with the existing ink, leaf, chilli and paper colours. The folded cloth uses an 8px check. Use a fluid 64–144px cover title and 40–88px section headings in Anek. Set interactive copy and prices in Geist. Use the 4px scale for controls and gutters.
+
+Let the plate rotate and meet the menu as the reader scrolls. Step through filters and bill revisions with native scrolling, or use the same controls by hand. Keep the story reversible. Use the 480ms story ease for dish changes, 280ms for receipt updates and 160ms for presses. Reduced motion and short viewports have static, selectable chapters. Never tie consent, sign-in or a cart write to reading progress.
+
 Do use real dishes, compact units, 44px targets, one primary action, natural language and visible focus. One illustrated order surface per task. Photograph only foods that match. Keep summary data visible and operational details expandable. On mobile let the bill open over chat with its own scroll. At narrow widths use the drawer.
 
 Do not bury warnings, delivery, totals or explicit consent. Do not infer consent from navigation. Keep double confirmation, server checks, cart invalidation and refusal details intact. Avoid nested panels, extra decoration, generic feature tiles, decorative labels, faint ghosts and mixed icon styles.

@@ -19,7 +19,10 @@ const left = (stage: number) => removed.filter(step => step > stage).length;
 
 export const siftCounts = [0, 1, 2, 3, 4].map(left);
 
-export const examples = ["D0005", "D0901", "D2114", "D0455", "D1815"].map((id, stage) => {
+function sample(id: string, stage: number) {
   const dish = local.find(d => d.id === id && removedAt(d) > stage)!;
-  return { name: dish.name, type: dish.veg_type, restaurant: restaurantById.get(dish.restaurant_id)!.name, price: dish.price };
-});
+  return { name: dish.name, spice: dish.spice_level, type: dish.veg_type, restaurant: restaurantById.get(dish.restaurant_id)!.name, price: dish.price };
+}
+
+export const examples = ["D0005", "D0901", "D2114", "D0455", "D1815"].map(sample);
+export const milder = sample("D1824", 3);

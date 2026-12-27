@@ -9,6 +9,7 @@ import type { Profile } from "@/lib/profile";
 import { api, messageOf, type Cart, type Order } from "./api";
 import { Bill } from "./bill";
 import { Connect } from "./connect";
+import { forgetModelKey, savedModelKey } from "./model-key";
 import { Message, orderMessage, type GenieMessage } from "./message";
 import { PastChats } from "./past-chats";
 import { ProfileForm, type ProfileOptions } from "./profile-form";
@@ -18,7 +19,10 @@ const SAVED = 40;
 
 const transport = new DefaultChatTransport<GenieMessage>({
   api: "/api/chat",
-  prepareSendMessagesRequest: ({ messages }) => ({ body: { messages: messages.slice(-HISTORY) } }),
+  prepareSendMessagesRequest: ({ messages }) => {
+    const key = savedModelKey();
+    return { body: { messages: messages.slice(-HISTORY) }, headers: key ? { "x-gemini-key": key } : undefined };
+  },
 });
 
 function chatProblem(error: Error) {
@@ -154,6 +158,7 @@ export function Genie({ profile, options, initialCart, initialChats, initialChat
 
   const logOut = async () => {
     await api("/api/auth/sign-out", "POST", {});
+    forgetModelKey();
     location.assign("/");
   };
 

@@ -1311,6 +1311,54 @@ dialog > .problem {
   margin-top: 1rem;
 }
 
+.connect {
+  display: grid;
+  gap: 1rem;
+  justify-items: start;
+}
+
+.connect > * {
+  width: 100%;
+}
+
+.connect > button,
+.connect form > button {
+  width: fit-content;
+}
+
+.connect + .connect,
+.setup > .button + .connect {
+  margin-top: 1.75rem;
+  padding-top: 1.75rem;
+  border-top: 1px solid var(--line);
+}
+
+.connect h2 {
+  font-size: 1.25rem;
+  font-weight: 700;
+}
+
+.connect legend {
+  font-weight: 600;
+}
+
+.connect ol {
+  display: grid;
+  gap: 1rem;
+  padding-left: 1.25rem;
+  list-style: decimal;
+}
+
+.connect .snippet {
+  margin-top: 0.5rem;
+}
+
+.connect .saved {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+}
+
 .snippet + .snippet {
   margin-top: 1rem;
 }

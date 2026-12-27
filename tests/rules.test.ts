@@ -1,7 +1,9 @@
+import type { LanguageModelV4 } from "@ai-sdk/provider";
 import { describe, expect, test } from "vitest";
 import { cityCentre, dishById, dishes, menuByRestaurant, restaurantById, restaurants } from "@/lib/catalog";
 import { confirmationShownIn, cuisineWasGuessed } from "@/lib/agent";
 import { isApproval, isHinglish } from "@/lib/language";
+import { modelChain, modelsFor } from "@/lib/models";
 import { describeOrder } from "@/lib/orders";
 import { allergensMentioned, blockersFor, parseAllergens, parseCity, type Diet, type Profile } from "@/lib/profile";
 import { searchRestaurants } from "@/lib/search";
@@ -144,4 +146,29 @@ test("order status follows elapsed time and freezes on cancellation", () => {
   expect([0, 15, 45, 90, 150].map(at)).toEqual(["PLACED", "ACCEPTED", "PREPARING", "OUT_FOR_DELIVERY", "DELIVERED"]);
   const cancelled = { ...row, cancelled_at: new Date(placed.getTime() + 20_000) };
   expect(describeOrder(cancelled, placed.getTime() + 999_000).timeline.map((s) => s.status)).toEqual(["PLACED", "ACCEPTED", "CANCELLED"]);
+});
+
+describe("models", () => {
+  const model = (name: string, fails: boolean) =>
+    ({
+      modelId: name,
+      doGenerate: async () => {
+        if (fails) throw new Error("bad key");
+        return name;
+      },
+    }) as unknown as LanguageModelV4;
+
+  test("a failing own key falls back without cooling the shared model of the same name", async () => {
+    const shared = model("gemini", false);
+    expect(await modelChain([model("gemini", true), shared]).model.doGenerate({ prompt: [] })).toBe("gemini");
+    const next = modelChain([shared, model("backup", false)]);
+    await next.model.doGenerate({ prompt: [] });
+    expect(next.used).toEqual(["gemini"]);
+  });
+
+  test("only a well formed own key is used", () => {
+    const shared = modelsFor().length;
+    expect(modelsFor("AQ.Ab8-example_key_0123456789")).toHaveLength(shared + 1);
+    expect(modelsFor("bad key\n")).toHaveLength(shared);
+  });
 });

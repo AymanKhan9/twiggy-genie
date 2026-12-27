@@ -9,7 +9,7 @@ import { RuleError } from "@/lib/errors";
 import { readBody, route } from "@/lib/http";
 import { isApproval, isHinglish } from "@/lib/language";
 import { handleMcp } from "@/lib/mcp";
-import { modelChain } from "@/lib/models";
+import { modelChain, modelsFor } from "@/lib/models";
 import { usualDishes, viewCart } from "@/lib/orders";
 import { allergensMentioned } from "@/lib/profile";
 
@@ -92,7 +92,7 @@ export const POST = route(async (request) => {
         return;
       }
 
-      const { model, used } = modelChain();
+      const { model, used } = modelChain(modelsFor(request.headers.get("x-gemini-key")));
       const cart = await viewCart(profile);
       const usuals = await usualDishes(profile.userId);
       const result = streamText({

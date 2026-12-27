@@ -22,7 +22,9 @@ Good things to say: "masala dosa under 300", then "make it two", then "yes". As 
 
 ## Connect your own assistant
 
-Get a token for a new test user:
+The easy way: create an account. The last step of sign-up, and "Connect your AI" in the app later, gives you a key and the exact steps for Claude Code, Claude Desktop, Cursor or another app.
+
+By hand, get a token for a new test user:
 
 ```sh
 curl -X POST https://twiggy-genie-nu-ten.vercel.app/api/eval/token \
@@ -33,11 +35,13 @@ curl -X POST https://twiggy-genie-nu-ten.vercel.app/api/eval/token \
 Then, for Claude Code:
 
 ```sh
-claude mcp add --transport http twiggy https://twiggy-genie-nu-ten.vercel.app/mcp \
+claude mcp add --scope user --transport http twiggy https://twiggy-genie-nu-ten.vercel.app/mcp \
   --header "Authorization: Bearer YOUR_TOKEN"
 ```
 
-Or for Cursor, in `.cursor/mcp.json`:
+Start a new Claude Code session afterwards. `--scope user` makes it work from every folder.
+
+Or for Cursor, in `~/.cursor/mcp.json`:
 
 ```json
 {
@@ -50,7 +54,21 @@ Or for Cursor, in `.cursor/mcp.json`:
 }
 ```
 
-If you are logged in to the app, "Connect your AI" gives you a token for your own account.
+Or for Claude Desktop, in Settings, Developer, Edit Config (needs Node.js, then restart the app):
+
+```json
+{
+  "mcpServers": {
+    "twiggy": {
+      "command": "npx",
+      "args": ["-y", "mcp-remote", "https://twiggy-genie-nu-ten.vercel.app/mcp", "--header", "Authorization:${TWIGGY_AUTH}"],
+      "env": { "TWIGGY_AUTH": "Bearer YOUR_TOKEN" }
+    }
+  }
+}
+```
+
+Genie's own chat needs no key. You can add your own Gemini API key in the app if you want it to use your quota first.
 
 Tools: `search_restaurants`, `get_menu`, `add_to_cart`, `view_cart`, `preview_order`, `place_order`, `track_order`, `cancel_order`. `pnpm try-mcp` runs a full order against the live server, including the refusals.
 

@@ -10,8 +10,10 @@ const SECOND_ROUND_DELAY_MS = 4_000;
 const google = createGoogle({ apiKey: process.env.GEMINI_API_KEY });
 const groq = createGroq({ apiKey: process.env.GROQ_API_KEY });
 
-const defaultModels = (): LanguageModelV4[] => [
-  google("gemini-3.5-flash-lite"),
+const FIRST_CHOICE = "gemini-3.5-flash-lite";
+
+const sharedModels: LanguageModelV4[] = [
+  google(FIRST_CHOICE),
   google("gemini-3.1-flash-lite"),
   google("gemini-3-flash-preview"),
   groq("openai/gpt-oss-120b"),
@@ -19,11 +21,14 @@ const defaultModels = (): LanguageModelV4[] => [
   google("gemini-3.6-flash"),
 ];
 
-const coolingUntil = new Map<string, number>();
+export const modelsFor = (ownKey?: string | null): LanguageModelV4[] =>
+  ownKey && /^[\w.-]{20,200}$/.test(ownKey) ? [createGoogle({ apiKey: ownKey })(FIRST_CHOICE), ...sharedModels] : sharedModels;
+
+const coolingUntil = new WeakMap<LanguageModelV4, number>();
 
 export class ModelsUnavailable extends Error {}
 
-export function modelChain(models = defaultModels()) {
+export function modelChain(models = sharedModels) {
   const used: string[] = [];
   let preferred: LanguageModelV4 | undefined;
 
@@ -31,7 +36,7 @@ export function modelChain(models = defaultModels()) {
     options: LanguageModelV4CallOptions,
     run: (model: LanguageModelV4, options: LanguageModelV4CallOptions) => PromiseLike<T>,
   ): Promise<T> {
-    const ready = models.filter((model) => (coolingUntil.get(model.modelId) ?? 0) < Date.now());
+    const ready = models.filter((model) => (coolingUntil.get(model) ?? 0) < Date.now());
     const firstRound = [...new Set([...(preferred ? [preferred] : []), ...(ready.length > 0 ? ready : models)])];
 
     for (const [attempt, model] of [...firstRound, ...models].entries()) {
@@ -46,7 +51,7 @@ export function modelChain(models = defaultModels()) {
         return result;
       } catch (error) {
         if (options.abortSignal?.aborted) throw error;
-        coolingUntil.set(model.modelId, Date.now() + COOLDOWN_MS);
+        coolingUntil.set(model, Date.now() + COOLDOWN_MS);
         const reason = error instanceof Error ? error.message.slice(0, 300) : "unknown error";
         console.warn(`${model.modelId} failed, trying the next model: ${reason}`);
       } finally {

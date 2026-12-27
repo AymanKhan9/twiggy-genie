@@ -3,6 +3,7 @@
 import { useState, type FormEvent } from "react";
 import type { Profile } from "@/lib/profile";
 import { api, messageOf, readable } from "./api";
+import { Connect } from "./connect";
 
 export type ProfileOptions = { areasByCity: Record<string, string[]>; diets: string[]; allergens: string[] };
 
@@ -109,12 +110,29 @@ export function ProfileForm({ profile, options, onSaved }: { profile?: Profile; 
 }
 
 export function ProfileSetup({ name, options }: { name: string; options: ProfileOptions }) {
+  const [saved, setSaved] = useState(false);
+  if (saved) {
+    return (
+      <main className="setup">
+        <p className="wordmark">Twiggy Genie</p>
+        <h1>You are ready to order</h1>
+        <p>Genie works right away. The two extras below are optional, and stay under "Connect your AI" for later.</p>
+        <a className="button primary" href="/">
+          Start ordering
+        </a>
+        <Connect />
+      </main>
+    );
+  }
   return (
     <main className="setup">
       <p className="wordmark">Twiggy Genie</p>
       <h1>What should Genie know, {name}?</h1>
       <p>These are rules, not hints. The server refuses any dish that breaks them.</p>
-      <ProfileForm options={options} onSaved={() => location.assign("/")} />
+      <ProfileForm options={options} onSaved={() => {
+          setSaved(true);
+          window.scrollTo(0, 0);
+        }} />
     </main>
   );
 }

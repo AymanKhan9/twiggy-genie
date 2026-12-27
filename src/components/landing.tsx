@@ -26,7 +26,7 @@ const turns = [
   { said: "Haan, order karo", done: "Only now is the order placed." },
 ];
 
-const command = `claude mcp add --transport http twiggy \\
+const command = `claude mcp add --scope user --transport http twiggy \\
   https://twiggy-genie-nu-ten.vercel.app/mcp \\
   --header "Authorization: Bearer YOUR_TOKEN"`;
 

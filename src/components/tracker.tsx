@@ -14,7 +14,9 @@ const updates: Record<Order["status"], string> = {
   CANCELLED: "Cancelled",
 };
 
-const clock = new Intl.DateTimeFormat("en-IN", { hour: "numeric", minute: "2-digit", second: "2-digit" });
+const clock = new Intl.DateTimeFormat("en-IN", {
+  timeZone: "Asia/Kolkata", hour: "numeric", minute: "2-digit", second: "2-digit",
+});
 
 export function Tracker({ initial }: { initial: Order }) {
   const [order, setOrder] = useState(initial);

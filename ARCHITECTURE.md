@@ -9,7 +9,7 @@ flowchart LR
   web -->|session cookie| rest[REST API]
   web -->|chat stream| agent[Agent loop]
   agent -->|short-lived token| mcp[MCP server, 8 tools]
-  agent -->|optional user key| personal[Gemini, OpenAI or Claude]
+  agent -->|optional user key| personal[OpenRouter, Gemini, OpenAI or Claude]
   agent -->|default or fallback| models[Gemini, then Groq]
   rest --> rules
   mcp --> rules[Commerce rules in src/lib]
@@ -66,6 +66,7 @@ Some restaurant descriptions in the dataset contain text aimed at AI assistants.
 
 ```mermaid
 erDiagram
+  user ||--o{ model_connections : links
   user ||--|| profiles : has
   profiles ||--o{ mcp_tokens : issues
   profiles ||--|| carts : owns
@@ -90,7 +91,9 @@ Status is worked out from `placed_at`: placed, accepted after 15 seconds, prepar
 
 - **A direct MCP client can approve twice without asking its user.** The server can prove that a preview happened and that the cart did not change. It cannot prove that a person said yes inside someone else's assistant. The refusal text tells the assistant to ask, and Genie enforces it in code, but over raw MCP this depends on the client.
 - **Waits are bounded.** Database queries stop after 10 seconds, a stalled model stream after 10, a whole turn after 60. A slow reply becomes an error message, not a hung page.
-- **Optional model key.** The signed-in user can verify a Gemini, OpenAI or Anthropic key via `POST /api/model-key`. The server checks model metadata at a fixed provider URL. This checks access without generating a reply and cannot guarantee available inference quota. The key lives in account-specific session storage in the tab. A script running on the page could read it. The browser includes it in chat request headers and removes it on sign-out. The server creates a provider client for that request only, keeps the key out of chat history, and omits provider errors from logs.
+- **Provider connections.** The server validates pasted keys against a fixed provider endpoint. The default is tab storage, cleared on logout. With consent, a personal account can keep a key per provider in Postgres. The server encrypts each key with AES-256-GCM using a fresh IV, binds it to the user and provider, and derives the encryption key from a server secret via HKDF. A database copy alone cannot reveal keys. The running server can decrypt them. Stored keys are never returned to the browser. Deleting a connection removes the local copy but does not revoke the upstream key.
+- **OpenRouter sign-in.** A signed-in user can authorize an OpenRouter key using OAuth with PKCE. An encrypted, HTTP-only cookie holds the verifier and state for up to ten minutes. The callback checks the account and state before exchanging the code server-side. Twiggy never handles the provider password.
+- **Model choice.** Chat accepts a fixed list of model IDs. Only a matching browser session may use a stored key. External MCP tokens cannot select a user's saved credentials. The picker remembers the model ID locally, separate from saved chats.
 - **Shared fallback.** Genie tries the user's provider first when configured. If that request fails, shared Gemini and Groq models can receive the conversation. The reply identifies the models used and flags a switch to shared credentials. If every model fails, Genie runs a keyword search. The cart and checkout still work.
 - **Rate limits are fixed windows in Postgres.** Simple and shared between instances, but a burst across a window edge can pass twice the limit.
 - **Travel time is straight-line distance at 20 km/h.** The dataset has no roads.

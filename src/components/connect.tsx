@@ -3,7 +3,8 @@
 import { useState } from "react";
 import { agents, agentSetup, type Agent } from "@/lib/agent-setup";
 import { api, messageOf } from "./api";
-import { ModelKey } from "./model-key";
+import type { Choice } from "@/lib/model-key";
+import { ModelKey, type Accounts } from "./model-key";
 
 function Snippet({ label, text }: { label: string; text: string }) {
   const [copied, setCopied] = useState("Copy");
@@ -94,16 +95,16 @@ function Assistant() {
   );
 }
 
-export function Connect({ userId }: { userId: string }) {
-  const [mode, setMode] = useState<"mcp" | "key">("mcp");
+export function Connect({ accounts, initial }: { accounts: Accounts; initial?: Choice }) {
+  const [mode, setMode] = useState<"mcp" | "key">("key");
   return (
     <div className="connections">
       <div className="modes" role="group" aria-label="AI setup">
-        <button type="button" aria-pressed={mode === "mcp"} onClick={() => setMode("mcp")}>MCP agent</button>
-        <button type="button" aria-pressed={mode === "key"} onClick={() => setMode("key")}>API key</button>
+        <button type="button" aria-pressed={mode === "key"} onClick={() => setMode("key")}>Providers</button>
+        <button type="button" aria-pressed={mode === "mcp"} onClick={() => setMode("mcp")}>MCP agents</button>
       </div>
       <div hidden={mode !== "mcp"}><Assistant /></div>
-      <div hidden={mode !== "key"}><ModelKey userId={userId} /></div>
+      <div hidden={mode !== "key"}><ModelKey accounts={accounts} initial={initial} /></div>
     </div>
   );
 }

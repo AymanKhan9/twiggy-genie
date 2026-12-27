@@ -13,6 +13,7 @@ afterEach(() => {
 });
 
 const keys = {
+  openrouter: "sk-or-v1-example_router_test_key",
   gemini: "AQ.example_gemini_test_key",
   openai: "sk-proj-example_openai_test_key",
   anthropic: "sk-ant-api03-example_anthropic_test_key",
@@ -25,6 +26,7 @@ function verify(provider: string, key: string) {
 }
 
 const cases: [Provider, string, string][] = [
+  ["openrouter", "openrouter.ai", "authorization"],
   ["openai", "api.openai.com", "authorization"],
   ["anthropic", "api.anthropic.com", "x-api-key"],
   ["gemini", "generativelanguage.googleapis.com", "x-goog-api-key"],
@@ -46,7 +48,7 @@ test.each(cases)("%s checks the model and streams only with the selected provide
     expect(new URL(String(url)).hostname).toBe(host);
     expect(String(url)).not.toContain(key);
     expect(init?.redirect).toBe("error");
-    expect(new Headers(init?.headers).get(header)).toBe(provider === "openai" ? "Bearer " + key : key);
+    expect(new Headers(init?.headers).get(header)).toBe(header === "authorization" ? "Bearer " + key : key);
   }
 });
 

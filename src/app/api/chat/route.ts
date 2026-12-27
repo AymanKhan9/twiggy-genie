@@ -9,7 +9,8 @@ import { RuleError } from "@/lib/errors";
 import { readBody, route } from "@/lib/http";
 import { isApproval, isHinglish } from "@/lib/language";
 import { handleMcp } from "@/lib/mcp";
-import { modelChain, modelsFor } from "@/lib/models";
+import { modelChain } from "@/lib/models";
+import { chatModels } from "@/lib/chat-model";
 import { usualDishes, viewCart } from "@/lib/orders";
 import { allergensMentioned } from "@/lib/profile";
 
@@ -47,6 +48,8 @@ export const POST = route(async (request) => {
 
   const userText = textOf(latest);
   const lastReply = messages.at(-2);
+  const confirmationId = isApproval(userText) ? confirmationShownIn(lastReply) : undefined;
+  const selection = confirmationId ? undefined : await chatModels(request.headers, profile.userId);
   const hinglish = isHinglish(userText);
   const userTexts = messages.filter((message) => message.role === "user").map(textOf);
   const mentioned = userTexts.flatMap(allergensMentioned);
@@ -86,7 +89,6 @@ export const POST = route(async (request) => {
       };
 
       writer.write({ type: "start" });
-      const confirmationId = isApproval(userText) ? confirmationShownIn(lastReply) : undefined;
       if (confirmationId) {
         const result = await runTool("place_order", { confirmation_id: confirmationId });
         writeText(writer, placedText(result, hinglish));
@@ -94,9 +96,7 @@ export const POST = route(async (request) => {
         return;
       }
 
-      const key = request.headers.get("x-model-key") ?? request.headers.get("x-gemini-key");
-      const provider = request.headers.get("x-model-provider") ?? "gemini";
-      const { model, used, usedShared } = modelChain(modelsFor(key, provider));
+      const { model, used, usedShared } = modelChain(selection?.models);
       const cart = await viewCart(profile);
       const usuals = await usualDishes(profile.userId);
       const result = streamText({
@@ -158,7 +158,7 @@ export const POST = route(async (request) => {
         type: "message-metadata",
         messageMetadata: {
           models: [...new Set(used)],
-          keyFallback: Boolean(key) && usedShared(),
+          keyFallback: selection?.personal && usedShared(),
           steps: used.length,
           inputTokens: usage?.inputTokens,
           outputTokens: usage?.outputTokens,

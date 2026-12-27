@@ -22,7 +22,7 @@ Good things to say: "masala dosa under 300", then "make it two", then "yes". As 
 
 ## Connect your own assistant
 
-At the end of sign-up or in **Connect your AI**, choose **MCP agent**. Pick your app and select **Create MCP token**. Switch apps to see different instructions for the same token.
+At the end of sign-up or in **Connect your AI**, choose **MCP agents**. Pick your app and select **Create MCP token**. Switch apps to see different instructions for the same token.
 
 | Agent | Setup |
 |---|---|
@@ -83,11 +83,17 @@ Or for Claude Desktop, in Settings, Developer, Edit Config (needs Node.js, then 
 
 Tools: `search_restaurants`, `get_menu`, `add_to_cart`, `view_cart`, `preview_order`, `place_order`, `track_order`, `cancel_order`. `pnpm try-mcp` runs a full order against the live server, including the refusals.
 
-## Use your API key in Genie
+## Choose a chat model
 
-Genie works without setup. To use your own quota, select **API key** at sign-up or in **Connect your AI**. Choose Gemini, OpenAI or Claude, paste a provider API key and select **Verify and save key**. Verification checks access to the selected model. Chat can incur provider charges. This does not use a chat subscription.
+New accounts start at **/welcome**. Save your food rules and start ordering with Auto, or open **Providers**. The same settings are available from **Connect your AI** in the sidebar. Choose a model in the message box to switch for the next turn. The browser remembers your choice for this Twiggy account.
 
-Twiggy keeps one verified key per account in this tab and sends it through the server for chat. Choose **Remove key** to change provider or return to the default. Signing out in the tab also clears it. Older Gemini keys saved across tabs need to be re-entered. If the provider fails, Genie can send the message to its shared models and marks the fallback in the reply.
+- **Twiggy** includes Auto, Gemini 3.5 Flash Lite and GPT-OSS 120B. No extra login is required.
+- **OpenRouter** lets you sign in on OpenRouter and authorize a key for GPT, Claude and Gemini models. This uses OpenRouter credits. You can also paste an OpenRouter API key.
+- **Gemini, OpenAI and Claude** accept direct API keys from the provider's developer portal. API billing is separate from chat subscriptions.
+
+Pasted keys stay in the current tab by default. Choose **Save encrypted to my account** to use one across devices. OpenRouter sign-in saves the authorized key encrypted. Demo accounts only support tab storage. To remove a connection, choose **Manage** then **Disconnect**. Revoke the key with its provider if you also want it disabled outside Twiggy.
+
+Your selected provider receives the conversation and tool results. If a request fails, Genie may retry using its shared providers and marks the fallback in the reply.
 
 ## Run it locally
 
@@ -100,7 +106,7 @@ pnpm db:migrate
 pnpm dev
 ```
 
-Fill in `.env.local` before running the migration. It creates the tables and the three test accounts.
+Fill in `.env.local` before running the migration. It creates the tables and the three test accounts. Set BETTER_AUTH_URL to the exact app origin for OpenRouter callbacks. Use a stable, private MODEL_KEY_SECRET of at least 32 random bytes for saved keys. Without it, encryption derives a separate key from BETTER_AUTH_SECRET. Changing the active secret requires users to reconnect.
 
 ```sh
 pnpm test

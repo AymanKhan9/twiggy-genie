@@ -1,7 +1,7 @@
 import { headers } from "next/headers";
 import { Genie, type SavedChat } from "@/components/genie";
 import { Landing } from "@/components/landing";
-import { ProfileSetup } from "@/components/profile-form";
+import { redirect } from "next/navigation";
 import { getProfile } from "@/lib/accounts";
 import { auth } from "@/lib/auth";
 import { getChat, listChats } from "@/lib/chats";
@@ -19,7 +19,7 @@ export default async function Page({ searchParams }: Props) {
 
   const options = { areasByCity, diets: [...diets], allergens: knownAllergens };
   const profile = await getProfile(session.user.id);
-  if (!profile) return <ProfileSetup userId={session.user.id} name={session.user.name} options={options} />;
+  if (!profile) redirect("/welcome");
 
   const { chat } = await searchParams;
   const [cart, usuals, chats, opened] = await Promise.all([

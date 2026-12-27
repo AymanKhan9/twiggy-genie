@@ -24,7 +24,7 @@ const sharedModels: LanguageModelV4[] = [
   google("gemini-3.6-flash"),
 ];
 
-export function modelsFor(ownKey?: string | null, provider = "gemini"): LanguageModelV4[] {
+export function modelsFor(ownKey?: string | null, provider = "gemini", modelId?: string): LanguageModelV4[] {
   const credential = parseModelKey(provider, ownKey);
   if (!credential) return sharedModels;
   const options = {
@@ -32,6 +32,8 @@ export function modelsFor(ownKey?: string | null, provider = "gemini"): Language
     fetch: (input: RequestInfo | URL, init?: RequestInit) => fetch(input, { ...init, redirect: "error" }),
   };
   switch (credential.provider) {
+    case "openrouter":
+      return [createOpenAI({ ...options, baseURL: "https://openrouter.ai/api/v1" }).chat(modelId ?? providers.openrouter.model), ...sharedModels];
     case "openai":
       return [createOpenAI(options).chat(providers.openai.model), ...sharedModels];
     case "anthropic":

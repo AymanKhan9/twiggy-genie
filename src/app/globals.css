@@ -730,7 +730,7 @@ pre {
 }
 
 .login h1,
-.setup h1 {
+.setup > h2 {
   font-size: clamp(2.25rem, 1.5rem + 2vw, 3.25rem);
   font-weight: 750;
   font-stretch: 80%;
@@ -1164,22 +1164,6 @@ pre {
   padding: 0.5rem 1.25rem 1.25rem;
 }
 
-.composer input {
-  width: 100%;
-  min-height: 3.75rem;
-  padding: 0.5rem 4rem 0.5rem 1.5rem;
-  border: 1px solid var(--edge);
-  border-radius: var(--pill);
-  background: var(--surface);
-  font-size: 1.125rem;
-}
-
-.composer button {
-  position: absolute;
-  top: 1rem;
-  right: 1.75rem;
-}
-
 .bill {
   overflow-y: auto;
   scrollbar-width: thin;
@@ -1602,9 +1586,6 @@ dialog > .problem {
     padding: 0.5rem 0.75rem 0.75rem;
   }
 
-  .composer button {
-    right: 1.25rem;
-  }
 
   .log {
     padding: 1rem;
@@ -1788,5 +1769,291 @@ dialog > .problem {
     animation: none !important;
     transition: none !important;
     scroll-behavior: auto !important;
+  }
+}
+
+.welcome {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+  min-height: 100dvh;
+  align-items: center;
+}
+
+.welcome aside {
+  position: sticky;
+  top: 0;
+  align-self: start;
+  height: 100dvh;
+  overflow: hidden;
+  padding: clamp(2rem, 4vw, 5rem);
+  background: var(--field);
+  color: var(--field-ink);
+}
+
+.welcome h1 {
+  margin: 10vh 0 2rem;
+  font-size: clamp(3rem, 5vw, 6rem);
+  line-height: 1;
+  letter-spacing: -0.035em;
+  font-stretch: 78%;
+  overflow-wrap: anywhere;
+}
+
+.welcome ol {
+  display: flex;
+  gap: 1rem;
+  flex-wrap: wrap;
+}
+
+.welcome li, .welcome li span {
+  display: flex;
+  gap: 0.5rem;
+  align-items: center;
+}
+
+.welcome li[aria-current] {
+  font-weight: 750;
+}
+
+.welcome li span {
+  justify-content: center;
+  width: 1.75rem;
+  height: 1.75rem;
+  border: 1px solid;
+  border-radius: 50%;
+}
+
+.welcome li[aria-current] span {
+  background: var(--field-ink);
+  color: var(--field);
+}
+
+.welcome aside img {
+  width: 115%;
+  height: auto;
+  margin: 8vh 0 0 -8%;
+  border-radius: 50%;
+  box-shadow: 0 1rem 3rem #1e14034d;
+}
+
+.welcome .setup {
+  width: 100%;
+  min-width: 0;
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.accounts > p, .provider-form p, .provider-row small, .setup > p {
+  color: var(--muted);
+}
+
+.accounts > p {
+  margin-bottom: 1rem;
+}
+
+.provider-row > div:first-child {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0.875rem;
+  padding-block: 0.625rem;
+}
+
+.provider-mark {
+  display: grid;
+  place-items: center;
+  width: 2.5rem;
+  height: 2.5rem;
+  border-radius: 50%;
+  background: var(--sunken);
+  color: var(--leaf);
+  font-size: 1.25rem;
+}
+
+.provider-row small {
+  display: block;
+  font-size: 0.875rem;
+}
+
+.provider-form {
+  display: grid;
+  gap: 1rem;
+  background: var(--sunken);
+  border-radius: var(--panel);
+  padding: 1.125rem;
+  margin-block: 0.25rem 0.75rem;
+}
+
+.provider-form .fields {
+  gap: 0.75rem;
+}
+
+.fields > label.remember {
+  display: flex;
+  align-items: center;
+  font-weight: 500;
+}
+
+.composer-box {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0.25rem;
+  padding: 0.625rem 0.75rem 0.625rem 1rem;
+  background: var(--surface);
+  border-radius: 1.5rem;
+  border: 1px solid var(--edge);
+}
+
+.composer-box:focus-within {
+  border-color: var(--leaf);
+}
+
+.composer-box input {
+  min-width: 0;
+  border: 0;
+  background: transparent;
+  outline: none;
+  font-size: 1rem;
+}
+
+.composer-box > input {
+  grid-column: 1 / -1;
+  padding: 0.5rem 0.25rem;
+  font-size: 1.125rem;
+}
+
+.model-picker {
+  position: relative;
+  min-width: 0;
+}
+
+.model-picker button {
+  border-radius: 0.75rem;
+  padding: 0.25rem 0.625rem;
+  min-height: 2.375rem;
+  font-size: 0.9375rem;
+  white-space: normal;
+  text-align: left;
+  border: 0;
+  background: transparent;
+}
+
+.model-picker > button {
+  background: var(--sunken);
+  max-width: 100%;
+}
+
+.model-picker > button span, .model-list h3 {
+  color: var(--muted);
+}
+
+.model-picker svg {
+  flex: none;
+}
+
+.model-menu {
+  position: absolute;
+  bottom: calc(100% + 0.625rem);
+  left: -0.625rem;
+  width: min(21rem, calc(100vw - 3.25rem), 100% + 3rem);
+  max-height: min(28rem, 100dvh - 12rem);
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  padding: 0.5rem;
+  border: 1px solid var(--line);
+  border-radius: 1.125rem;
+  box-shadow: 0 0.75rem 3rem #0002;
+  background: var(--surface);
+  z-index: 4;
+}
+
+.model-menu label, .model-list button, .model-list h3 {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  width: 100%;
+}
+
+.model-menu label {
+  padding: 0.5rem;
+  border-bottom: 1px solid var(--line);
+}
+
+.model-menu input {
+  flex: 1;
+}
+
+.model-list {
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  padding-block: 0.25rem;
+}
+
+.model-list h3, .model-list p {
+  font-size: 0.875rem;
+  padding: 0.625rem;
+}
+
+.model-list h3 span {
+  font-weight: 400;
+}
+
+.model-list button[data-active="true"], .model-menu button:hover {
+  background: var(--sunken);
+}
+
+.model-list button[aria-pressed="true"] {
+  color: var(--leaf);
+  font-weight: 700;
+}
+
+.model-menu > button {
+  justify-content: start;
+  border-top: 1px solid var(--line);
+  border-radius: 0;
+}
+
+@media (max-width: 52rem) {
+  .welcome {
+    display: block;
+  }
+
+  .welcome aside {
+    position: relative;
+    height: auto;
+    padding: 1.25rem;
+  }
+
+  .welcome h1 {
+    margin: 1.5rem 0 1rem;
+    font-size: 2.5rem;
+    max-width: 78%;
+  }
+
+  .welcome aside img {
+    position: absolute;
+    width: 9rem;
+    margin: 0;
+    right: -4rem;
+    top: -1.75rem;
+  }
+
+  .welcome ol {
+    font-size: 0.9375rem;
+  }
+
+  .welcome .setup {
+    padding-block: 1.625rem;
+  }
+
+  .provider-row > div:first-child {
+    gap: 0.5rem;
+  }
+
+  .provider-row button {
+    padding-inline: 0.75rem;
+    white-space: normal;
   }
 }

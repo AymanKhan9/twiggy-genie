@@ -15,7 +15,7 @@ export function LoginForm() {
     setError("");
     try {
       await api(joining ? "/api/auth/sign-up/email" : "/api/auth/sign-in/email", "POST", fields);
-      location.assign("/");
+      location.assign(joining ? "/welcome" : "/");
     } catch (reason) {
       setError(messageOf(reason));
       setBusy(false);

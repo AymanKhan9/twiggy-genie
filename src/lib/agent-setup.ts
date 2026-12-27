@@ -1,6 +1,6 @@
 export const agents = [
   "Gemini CLI", "Codex", "Pi", "OpenClaw", "Claude Code", "Claude Desktop", "Cursor", "OpenCode",
-  "Copilot CLI", "VS Code", "Antigravity", "Cline", "Kiro", "Qwen Code", "Windsurf", "Zed", "Any MCP client",
+  "Copilot CLI", "GitHub Copilot (VS Code)", "Antigravity", "Cline", "Kiro", "Qwen Code", "Windsurf", "Zed", "Any MCP client",
 ] as const;
 
 export type Agent = (typeof agents)[number];
@@ -76,9 +76,9 @@ export function agentSetup(agent: Agent, url: string, token: string): Setup {
       return file("~/.config/opencode/opencode.json", { mcp: { twiggy: { type: "remote", ...remote, oauth: false } } },
         "Add Twiggy to your global OpenCode config.", "Run opencode mcp list and start a new session.");
     case "Copilot CLI":
-    case "VS Code":
+    case "GitHub Copilot (VS Code)":
       return file("~/.copilot/mcp-config.json", servers({ type: "http", ...remote, tools: ["*"] }),
-        agent === "VS Code" ? "Use the GitHub Copilot harness in VS Code. Edit its global MCP file on the machine running Copilot."
+        agent === "GitHub Copilot (VS Code)" ? "Use the GitHub Copilot harness in VS Code. Edit its global MCP file on the machine running Copilot."
           : "Edit your personal Copilot MCP file. If you set COPILOT_HOME, use that folder instead.");
     case "Antigravity":
     case "Windsurf":

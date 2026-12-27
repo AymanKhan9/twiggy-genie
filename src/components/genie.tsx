@@ -9,7 +9,9 @@ import type { Profile } from "@/lib/profile";
 import { api, messageOf, type Cart, type Order } from "./api";
 import { Bill } from "./bill";
 import { Connect } from "./connect";
-import { forgetModelKey, modelHeaders } from "./model-key";
+import type { Choice } from "@/lib/model-key";
+import { ModelPicker } from "./model-picker";
+import { forgetModelKey, modelHeaders, useModelAccounts } from "./model-key";
 import { Message, orderMessage, type GenieMessage } from "./message";
 import { PastChats } from "./past-chats";
 import { ProfileForm, type ProfileOptions } from "./profile-form";
@@ -62,11 +64,14 @@ export function Genie({ profile, options, initialCart, initialChats, initialChat
   const unsaved = useRef(false);
   const log = useRef<HTMLDivElement>(null);
   const composer = useRef<HTMLInputElement>(null);
+  const accounts = useModelAccounts(profile.userId);
+  const [initialChoice, setInitialChoice] = useState<Choice>();
+  const manage = (item?: Choice) => { setInitialChoice(item); setOpen("connect"); };
   const transport = useMemo(() => new DefaultChatTransport<GenieMessage>({
     api: "/api/chat",
-    prepareSendMessagesRequest: ({ messages }) => ({
+    prepareSendMessagesRequest: ({ messages, headers }) => ({
       body: { messages: messages.slice(-HISTORY) },
-      headers: modelHeaders(profile.userId),
+      headers,
     }),
   }), [profile.userId]);
   const { messages, setMessages, sendMessage, status, error, stop } = useChat<GenieMessage>({
@@ -107,7 +112,7 @@ export function Genie({ profile, options, initialCart, initialChats, initialChat
     setProblem("");
     setDraft("");
     unsaved.current = true;
-    sendMessage({ text: text.trim() });
+    sendMessage({ text: text.trim() }, { headers: modelHeaders(profile.userId, accounts.choice) });
   };
 
   const show = (next: SavedChat, path: string) => {
@@ -174,7 +179,7 @@ export function Genie({ profile, options, initialCart, initialChats, initialChat
         onOpen={openChat}
         onDelete={deleteChat}
         onProfile={() => setOpen("profile")}
-        onConnect={() => setOpen("connect")}
+        onConnect={() => manage()}
         onLogOut={logOut}
       />
 
@@ -218,32 +223,34 @@ export function Genie({ profile, options, initialCart, initialChats, initialChat
             </p>
           )}
         </div>
-        <form
-          className="composer"
-          onSubmit={(event: FormEvent) => {
-            event.preventDefault();
-            say(draft);
-          }}
-        >
-          <input
-            ref={composer}
-            value={draft}
-            onChange={(event) => setDraft(event.target.value)}
-            aria-label="Message Genie"
-            placeholder="Kuch spicy under 300"
-            maxLength={1000}
-            autoFocus
-          />
-          {busy ? (
-            <button type="button" className="icon" aria-label="Stop" onClick={stop}>
-              <StopIcon size={20} weight="fill" />
-            </button>
-          ) : (
-            <button className="icon primary" aria-label="Send" disabled={!draft.trim()}>
-              <ArrowUpIcon size={20} weight="bold" />
-            </button>
-          )}
-        </form>
+        <div className="composer">
+          <form className="composer-box"
+            onSubmit={(event: FormEvent) => {
+              event.preventDefault();
+              say(draft);
+            }}
+          >
+            <input
+              ref={composer}
+              value={draft}
+              onChange={(event) => setDraft(event.target.value)}
+              aria-label="Message Genie"
+              placeholder="Kuch spicy under 300"
+              maxLength={1000}
+              autoFocus
+            />
+            <ModelPicker accounts={accounts} busy={busy} manage={manage} />
+            {busy ? (
+              <button type="button" className="icon" aria-label="Stop" onClick={stop}>
+                <StopIcon size={20} weight="fill" />
+              </button>
+            ) : (
+              <button className="icon primary" aria-label="Send" disabled={!draft.trim()}>
+                <ArrowUpIcon size={20} weight="bold" />
+              </button>
+            )}
+          </form>
+        </div>
       </main>
 
       <Bill cart={cart} onChange={changeCart} onPlaced={orderPlaced} />
@@ -255,7 +262,7 @@ export function Genie({ profile, options, initialCart, initialChats, initialChat
       )}
       {open === "connect" && (
         <Dialog title="Connect your AI" onClose={() => setOpen(undefined)}>
-          <Connect userId={profile.userId} />
+          <Connect accounts={accounts} initial={initialChoice} />
         </Dialog>
       )}
     </div>

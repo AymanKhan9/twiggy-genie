@@ -10,6 +10,7 @@ export function LoginForm({ resumeLink = false }: { resumeLink?: boolean }) {
 
   const submit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
+    if (busy) return;
     const fields = Object.fromEntries(new FormData(event.currentTarget));
     setBusy(true);
     setError("");
@@ -26,7 +27,9 @@ export function LoginForm({ resumeLink = false }: { resumeLink?: boolean }) {
   const mode = (label: string, value: boolean) => (
     <button
       type="button"
-      aria-pressed={joining === value}
+      className={resumeLink ? undefined : "link"}
+      disabled={busy}
+      aria-pressed={resumeLink ? joining === value : undefined}
       onClick={() => {
         setJoining(value);
         setError("");
@@ -38,10 +41,10 @@ export function LoginForm({ resumeLink = false }: { resumeLink?: boolean }) {
 
   return (
     <section aria-label="Your own account">
-      <div className="modes">
+      {resumeLink && <div className="modes">
         {mode("Log in", false)}
         {mode("Create account", true)}
-      </div>
+      </div>}
       <form onSubmit={submit} className="fields">
         {joining && (
           <label>
@@ -70,9 +73,13 @@ export function LoginForm({ resumeLink = false }: { resumeLink?: boolean }) {
           </p>
         )}
         <button className="primary" disabled={busy}>
-          {busy ? "One moment" : "Continue"}
+          {busy ? "One moment" : resumeLink ? "Continue" : joining ? "Create account" : "Log in"}
         </button>
       </form>
+      {!resumeLink && <div className="account-switch">
+        {joining ? "Already have an account? " : "New to Twiggy? "}
+        {mode(joining ? "Log in" : "Create account", !joining)}
+      </div>}
     </section>
   );
 }

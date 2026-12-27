@@ -132,6 +132,7 @@ export function OrderStory({ regular, milder, budget }: { regular: Example; mild
           {lines.map((line, i) => (
             <li key={line} data-upcoming={i > step}>
               <button aria-pressed={step === i} onClick={() => jump(i)}>{line}</button>
+              {i < step && <p className="past-reply"><Bowl /><span>{replies[i]}</span></p>}
               {step === i && <p className="genie-reply"><Bowl /><span>{replies[i]}</span></p>}
             </li>
           ))}

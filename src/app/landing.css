@@ -140,7 +140,7 @@
 }
 .sequence li { position:relative; display:flex; justify-content:flex-end }
 .sequence li[data-upcoming=true] { transform:translateY(var(--answer)) }
-.sequence li[data-upcoming=true] button { background:rgb(255 253 246 / 6%); border-color:rgb(255 253 246 / 12%) }
+.sequence li[data-upcoming=true] button { background:transparent; border-color:rgb(255 253 246 / 44%) }
 .sequence button {
   width:auto; max-width:100%; position:relative; border-radius:20px 20px 4px 20px;
   transform-origin:right center;
@@ -162,6 +162,19 @@
 @keyframes answer { from { transform:translateX(-8px) } }
 .genie-reply svg { color:var(--turmeric); flex:none; width:40px; height:40px }
 .genie-reply svg path:last-child { stroke:var(--leaf) }
+.sequence .past-reply { display:none }
+@media (min-width:897px) {
+  /* Reserve three short answers so the heading stays put as the thread grows. */
+  .sequence ol { min-height:calc(4 * 52px + 3 * (12px + 36px) + var(--answer)) }
+  .sequence li { align-self:start }
+  .sequence li:has(.past-reply) { margin-bottom:36px }
+  .sequence .past-reply {
+    display:flex; position:absolute; inset:100% 0 auto; height:36px; margin:0;
+    align-items:center; gap:8px; font-size:16px; color:var(--mint);
+  }
+  .past-reply svg { width:24px; height:24px; flex:none }
+  .past-reply svg path:last-child { stroke:var(--leaf) }
+}
 
 @keyframes reply { from { transform:translateX(-12px); opacity:.5 } }
 .ticket-frame { width:min(100%,480px); justify-self:center; transform:rotate(3deg); box-shadow:var(--float) }
@@ -201,7 +214,7 @@
 .ticket svg, .tools svg { width:20px; height:20px; flex:none }
 
 /* The checks, client setup and entry points remain in the normal flow. */
-.proof { align-items:start }
+.proof { align-items:start; padding-bottom:64px }
 .proof h2, .mcp h2 { font-size:clamp(48px,5.1vw,80px) }
 .proof p { margin-bottom:0 }
 .delivery-route { display:block; width:min(100%, 480px); margin-block:20px 0 }
@@ -218,7 +231,7 @@
 .checks summary { list-style:none; display:flex; gap:12px; align-items:center; cursor:pointer; color:var(--leaf); font-weight:650; font-size:20px; min-height:44px }
 .checks summary::-webkit-details-marker { display:none }
 .checks p { margin:4px 0 12px 32px; font-size:18px; max-width:none }
-.mcp { border-top:1px solid var(--edge); align-items:start }
+.mcp { border-top:1px solid var(--edge); align-items:start; padding-top:64px }
 .mcp-copy { min-width:0 }
 .landing .agent-example { gap:16px }
 .agent-example p { color:var(--muted); font-size:16px }
@@ -374,7 +387,7 @@
   to { transform:perspective(1400px) rotateY(0) }
 }
 @keyframes trace-menu { from { transform:rotate(-85deg) } to { transform:rotate(255deg) } }
-@keyframes settle { from { transform:rotate(-2.5deg) } to { transform:rotate(-1.5deg) } }
+@keyframes settle { from { transform:rotate(-3.5deg) } to { transform:rotate(-1.25deg) } }
 @keyframes lift-type { from { transform:translateY(.16em); opacity:.3 } }
 @keyframes set-plate { from { scale:.93; rotate:-8deg } }
 @keyframes spread-cloth { to { translate:0 9% } }
@@ -420,7 +433,7 @@
       animation-timeline:auto, scroll(root); animation-range:normal, 0 90svh;
     }
     .platter svg { animation:clear-table linear both; animation-timeline:scroll(root); animation-range:0 44svh }
-    .sift h2 svg { animation:draw linear both; animation-timeline:view(); animation-range:cover 0% cover 20% }
+    .sift h2 svg { animation:draw var(--ease) both; animation-timeline:view(); animation-range:cover 0% cover 12% }
     .sequence > svg { animation:unfurl linear both; animation-timeline:--order; animation-range:entry 28% entry 96% }
     .sequence ol { animation:lift-chat linear both; animation-timeline:view(); animation-range:entry 0% entry 92% }
     .start img { animation:zoom-tiffin linear both; animation-timeline:view(); animation-range:entry 0% entry 100% }
@@ -435,11 +448,11 @@
     @media (min-width:897px) and (min-height:700px) {
       .platter-track { height:200svh }
       .platter-pin { position:sticky; top:0; height:100svh }
-      .platter { animation:fold-away ease-in both; animation-timeline:scroll(root); animation-range:65svh 74svh }
+      .platter { animation:fold-away ease-in both; animation-timeline:scroll(root); animation-range:59svh 74svh }
       .serving { backface-visibility:hidden }
       .ticket { box-shadow:var(--float); animation:settle linear both; animation-timeline:--order; animation-range:contain }
       .ticket-frame { transform:rotate(0deg); box-shadow:none }
-      .turntable { animation:unfold ease-out both; animation-timeline:scroll(root); animation-range:74svh 86svh }
+      .turntable { animation:unfold ease-out both; animation-timeline:scroll(root); animation-range:74svh 90svh }
     }
   }
 }

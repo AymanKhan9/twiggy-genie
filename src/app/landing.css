@@ -140,7 +140,14 @@
 }
 .sequence li { position:relative; display:flex; justify-content:flex-end }
 .sequence li[data-upcoming=true] { transform:translateY(var(--answer)) }
-.sequence li[data-upcoming=true] button { background:transparent; border-color:rgb(255 253 246 / 44%) }
+.sequence li[data-upcoming=true] button {
+  color:rgb(255 253 246 / 80%); background:transparent; border-color:rgb(255 253 246 / 44%);
+}
+@media (hover:hover) {
+  .sequence li button[aria-pressed=false]:hover {
+    color:var(--ground); border-color:var(--ground); background:rgb(255 253 246 / 16%);
+  }
+}
 .sequence button {
   width:auto; max-width:100%; position:relative; border-radius:20px 20px 4px 20px;
   transform-origin:right center;
@@ -175,6 +182,8 @@
   /* The 36px answer and 12px gap stay reserved as each reply arrives. */
   .sequence ol { row-gap:48px }
   .sequence li[data-upcoming=true] { transform:translateY(calc(var(--answer) - 36px)) }
+  .sequence .genie-reply { height:auto; top:calc(100% + 8px) }
+  .genie-reply svg { width:32px; height:32px }
 }
 @media (min-width:360px) and (max-width:767px) and (min-height:840px) {
   .sequence ol { padding-top:28px }
@@ -355,10 +364,13 @@
   .tools { padding:16px }
 }
 
-@media (min-width:360px) and (max-width:767px) and (min-height:664px) and (max-height:799px) and (prefers-reduced-motion:no-preference) {
+@media (min-width:360px) and (max-width:767px) and (prefers-reduced-motion:reduce) {
+  .sequence { padding-block:32px }
+}
+@media (min-width:360px) and (max-width:767px) and (min-height:664px) and (max-height:799px) {
   .sift h2, .turns h2 { font-size:40px }
   .turntable { width:26svh }
-  .sequence { gap:20px }
+  .sequence { gap:20px; padding-block:16px }
   .turns h2 { font-size:32px }
   .sequence ol { --answer:48px; margin-top:12px }
   .sequence .genie-reply { padding-top:4px }

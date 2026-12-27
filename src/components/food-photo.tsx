@@ -13,12 +13,12 @@ const photos: [RegExp, string][] = [
   [/veg manchurian/i, "manchurian"],
 ];
 
-export function FoodPhoto({ name }: { name: string }) {
+export function FoodPhoto({ name, eager = false }: { name: string; eager?: boolean }) {
   const image = photos.find(([pattern]) => pattern.test(name))?.[1];
   if (!image) return <span className="food-photo fallback" aria-hidden><BowlFoodIcon size={28} /></span>;
   return (
     <span aria-hidden className={image === "kadai" ? "food-photo handled" : "food-photo"}>
-      <img alt="" loading="lazy" decoding="async" src={`/menu/${image}.webp`} />
+      <img alt="" loading={eager ? "eager" : "lazy"} decoding="async" src={`/menu/${image}.webp`} />
     </span>
   );
 }

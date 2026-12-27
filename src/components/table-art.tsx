@@ -33,14 +33,16 @@ export function Chilli() {
 
 export function Flourish() {
   return <svg className="flourish" aria-hidden="true" viewBox="0 0 94 84" fill="none" stroke="currentColor" strokeWidth="7" strokeLinecap="round">
-    <path d="M10 37L35 57M52 7L59 42M88 38L81 54"/>
+    <path d="M10 37L35 57"/><path d="M52 7L59 42"/><path d="M88 38L81 54"/>
   </svg>;
 }
 
 export function DeliveryRoute() {
   return <svg className="delivery-route" aria-hidden="true" viewBox="0 0 480 124" fill="none" stroke="var(--ink)" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round">
     <path d="M8 100H72M410 100H472" />
-    <path d="M72 100C188 100 132 64 242 64S300 100 410 100" stroke="var(--leaf)" strokeDasharray="6 8" />
+    <path id="delivery-road" d="M72 100C188 100 132 64 242 64S300 100 410 100" stroke="var(--leaf)" strokeDasharray="6 8" />
+    <rect className="route-cover" x="72" y="60" width="338" height="44" stroke="none" fill="var(--ground)" />
+    <use href="#delivery-road" opacity=".36" />
     <g>
       <path d="M14 100V56H65V100M25 100V76H39V100M48 76H57V88H48Z"/>
       <path fill="var(--turmeric)" d="M8 57L16 40H63L71 57Q71 73 55 62Q48 71 39 62Q32 71 23 62Q8 72 8 57Z"/>

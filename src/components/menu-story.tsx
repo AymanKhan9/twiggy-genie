@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState, type CSSProperties } from "react";
-import { ArrowRightIcon, CheckIcon, LockKeyIcon, WarningCircleIcon } from "@phosphor-icons/react/ssr";
+import { CheckIcon, LockKeyIcon, WarningCircleIcon } from "@phosphor-icons/react/ssr";
 import { FoodPhoto } from "./food-photo";
 import { DishMark } from "./dish-mark";
 import { Bowl, Brush, Chilli, Leaves } from "./table-art";
@@ -17,23 +17,23 @@ function useChapter(labels: string[]) {
   const root = useRef<HTMLElement>(null);
   const [step, select] = useState(0);
   useEffect(() => {
-    const markers = root.current!.querySelectorAll<HTMLElement>("[data-step]");
+    const markers = Array.from(root.current!.querySelectorAll<HTMLElement>("[data-step]"));
     let centre: IntersectionObserver | undefined;
     let pinned: boolean | undefined;
     function watch() {
       centre?.disconnect();
       const moving = Boolean(markers[0]?.offsetHeight);
-      // Leave the result visible when the chapter is a static, manual demo.
-      if (moving !== pinned) select(moving ? 0 : markers.length - 1);
+      // Keep a manual choice across resizes in the static demo.
+      if (!moving && moving !== pinned) select(markers.length - 1);
       pinned = moving;
       if (!moving) return;
       const margin = Math.floor((innerHeight - 2) / 2);
-      centre = new IntersectionObserver(entries => {
-        for (const entry of entries) {
-          if (entry.isIntersecting && entry.boundingClientRect.height) {
-            select(Number((entry.target as HTMLElement).dataset.step));
-          }
-        }
+      centre = new IntersectionObserver((_, observer) => {
+        // Entries queued before a click can arrive after its scrollIntoView.
+        // Use the current centre, including when a jump skipped several steps.
+        if (observer !== centre || !pinned) return;
+        const index = markers.findIndex(marker => marker.getBoundingClientRect().bottom > innerHeight / 2);
+        select(index === -1 ? markers.length - 1 : index);
       }, { rootMargin: '-' + margin + 'px 0px' });
       for (const marker of markers) centre.observe(marker);
     }
@@ -58,7 +58,24 @@ function useChapter(labels: string[]) {
 
 export function MenuStory({ counts, examples }: { counts: number[]; examples: Example[] }) {
   const { root, step, jump, markers } = useChapter(filters);
-  const dish = examples[step]!;
+  const [served, serve] = useState(0);
+  const [unavailable, setUnavailable] = useState<number[]>([]);
+  // Hidden servings can be skipped by lazy loading. Keep the previous plate
+  // and its caption together until the new photo is ready, even in reverse.
+  useEffect(() => {
+    const photo = root.current!.querySelectorAll(".serving")[step]?.querySelector("img");
+    let current = true;
+    async function reveal() {
+      try {
+        await photo?.decode();
+      } catch {
+        if (current) setUnavailable(items => [...items, step]);
+      }
+      if (current) serve(step);
+    }
+    void reveal();
+    return () => { current = false; };
+  }, [root, step]);
   return <section className="sift" id="rules" ref={root} aria-label="How Genie narrows a menu">
     {markers}
     <div className="sift-stage">
@@ -75,15 +92,20 @@ export function MenuStory({ counts, examples }: { counts: number[]; examples: Ex
       <figure>
         <div className="turntable" aria-hidden>
           <span className="dial" />
-          {examples.map((item, i) => <div className="serving" key={item.name}
-            data-position={i === step ? "here" : i < step ? "past" : "next"}>
-            <FoodPhoto name={item.name} />
-          </div>)}
+          <div className="plate-window">
+            {examples.map((item, i) => <div className="serving" key={item.name} data-covered={i > served}>
+              <FoodPhoto name={unavailable.includes(i) ? "" : item.name} eager />
+            </div>)}
+          </div>
         </div>
-        <figcaption key={dish.name}>
-          <DishMark type={dish.type} />
-          <div><strong>{dish.name}</strong><small>{dish.restaurant}</small></div>
-          ₹{dish.price}
+        <figcaption>
+          {examples.map((dish, i) => (
+            <div key={dish.name} data-served={i === served}>
+              <DishMark type={dish.type} />
+              <div><strong>{dish.name}</strong><small>{dish.restaurant}</small></div>
+              ₹{dish.price}
+            </div>
+          ))}
         </figcaption>
       </figure>
     </div>
@@ -98,10 +120,10 @@ export function OrderStory({ regular, milder, budget }: { regular: Example; mild
   const over = total > budget;
   const last = step === lines.length - 1;
   const replies = [
-    `Kadai Paneer, ₹${regular.price}. It’s a ${regular.spice} out of 5 for spice.`,
-    `Two come to ₹${total}. That’s ₹${total - budget} over your budget.`,
-    `Switched to the Special. Milder at ${milder.spice}/5, same price.`,
-    "Here’s the bill. I’ll wait for your go-ahead.",
+    `Kadai Paneer, ₹${regular.price}. Spice ${regular.spice}/5.`,
+    `Two for ₹${total}. ₹${total - budget} over budget.`,
+    `Special it is. Spice ${milder.spice}/5, same price.`,
+    "Here’s the bill. I’ll wait for your yes.",
   ];
   return <section className="turns" id="bill" ref={root} aria-label="Asha’s example conversation">
     {markers}
@@ -109,31 +131,45 @@ export function OrderStory({ regular, milder, budget }: { regular: Example; mild
       <Leaves /><Chilli />
       <div>
         <h2>Change your mind<br /><span>mid-order.</span></h2>
-        <p className="genie-reply"><Bowl /><span key={step}>{replies[step]}</span></p>
-        <ol aria-label="Choose a message from Asha">{lines.map((line, i) => <li key={line}>
-          <button aria-pressed={step === i} onClick={() => jump(i)}>
-            <ArrowRightIcon size={24} />{line}
-          </button>
-        </li>)}</ol>
+        <ol aria-label="Choose a message from Asha">
+          {lines.map((line, i) => (
+            <li key={line} data-upcoming={i > step}>
+              <button aria-pressed={step === i} onClick={() => jump(i)}>{line}</button>
+              {i <= step && (
+                <p className={i === step ? "genie-reply" : "past-reply"}>
+                  <Bowl /><span>{replies[i]}</span>
+                </p>
+              )}
+            </li>
+          ))}
+        </ol>
       </div>
       <div className="ticket-frame">
         <div className="ticket">
           <header><h3>{dish.restaurant}</h3><span>Sample bill</span></header>
-          <div className="ticket-item" key={dish.name}>
+          <div className="ticket-item">
             <div className="portions">
               <FoodPhoto name={dish.name} />
               {quantity === 2 && <FoodPhoto name={dish.name} />}
             </div>
-            <div><strong>{dish.name}</strong><span>Spice {dish.spice}/5 · No peanuts listed</span>
+            <div><strong key={dish.name}>{dish.name}</strong><span>Spice {dish.spice}/5 · No peanuts listed</span>
               <span>{quantity} × ₹{dish.price}</span></div>
           </div>
           <div className="ticket-delivery"><span>Delivery to City centre</span><span>Free</span></div>
-          <div className="ticket-total"><span>Total</span><strong key={total}>₹{total}</strong></div>
+          <div className="ticket-total">
+            <span>Total</span>
+            <strong>
+              <span className="sr-only">₹{total}</span>
+              <span className="amount" aria-hidden="true">₹<span data-double={quantity === 2}>
+                <span>{regular.price}</span><span>{regular.price * 2}</span>
+              </span></span>
+            </strong>
+          </div>
           <div role="status" aria-atomic="true">
             <span className="sr-only">{quantity} × {dish.name}, ₹{total}. </span>
             {over ? <p className="over"><WarningCircleIcon />₹{total - budget} over Asha’s ₹{budget} budget. She’ll need to confirm twice.</p>
               : <p><CheckIcon />Within Asha’s ₹{budget} budget.</p>}
-            <strong key={step} className={last ? "approval" : undefined}><LockKeyIcon />{last ? "Waiting for Asha’s approval" : "Nothing ordered yet"}</strong>
+            <strong className={last ? "approval" : undefined}><LockKeyIcon />{last ? "Waiting for Asha’s approval" : "Nothing ordered yet"}</strong>
           </div>
         </div>
       </div>

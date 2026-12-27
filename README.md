@@ -20,6 +20,22 @@ Open the app and pick Asha, Rahul or Meera. Each click creates a fresh account, 
 
 Good things to say: "masala dosa under 300", then "make it two", then "yes". As Asha, "butter chicken please" is refused. "Order 10 biryanis for the office" asks twice.
 
+## Use an installed agent inside web chat
+
+1. Sign in to your agent CLI on the computer running your browser. Use a recent CLI release and Node.js 22 or newer. Start with Chrome or Edge on macOS or Linux. Windows discovery currently requires native executables.
+2. In **Connect your AI → Local agents**, download the companion and run `node twiggy-bridge.mjs` in its folder. From this repository use `pnpm bridge` for the live site or `pnpm bridge http://localhost:3000` for development.
+3. Allow browser access to the local network, enter the terminal's private code and select an agent in the chat model picker. Keep the companion running. Pair again after restarting it or closing the tab.
+
+| Connection | Clients | What to expect |
+|---|---|---|
+| Restricted CLI | Codex, Claude Code, Gemini CLI, Pi, OpenCode | The companion requests restricted tool settings. A detected executable still requires a working account and model. |
+| Explicit opt-in | Antigravity (`agy`), Cursor (`cursor-agent`), Cline (`cline`), GitHub Copilot (`copilot`), Kiro (`kiro-cli`), Qwen Code (`qwen`), OpenClaw (`openclaw`) | Experimental. Requires a terminal, local opt-in and approval for every request. The client may still have access to tools, local files, commands and connected services. Configure its permissions before enabling it. Prompts passed as command arguments may be visible to other local users. |
+| Copy and paste | Claude Desktop, GitHub Copilot in VS Code, Windsurf, Zed and other assistants | Open **Using an editor or another agent?** to transfer the prompt and JSON response manually. Review the action before submitting. |
+
+For example, on macOS or Linux, run `TWIGGY_TRUSTED_CLIS=agy,kiro-cli node twiggy-bridge.mjs` to opt in to those two clients. The bridge lists Codex's cached model IDs and Claude's common aliases. Other clients start with their own default model. Add IDs already available to you with `TWIGGY_MODELS='{"pi":["provider/model"],"gemini":["model-id"]}' node twiggy-bridge.mjs`. Merge the environment variables when needed. The CLI controls billing, entitlement and data retention.
+
+Each local turn receives up to six messages, the city, budget, food rules, cart and recent dish references. It can reply or request one food action. Search returns dishes for selection. Adding an item also produces a preview. Twiggy checks order confirmation separately. Local failures never retry through shared providers. Disconnect in the tab or press Ctrl+C in the terminal to stop the companion for every paired tab. To order from inside an agent instead, use MCP below.
+
 ## Connect your own assistant
 
 At the end of sign-up or in **Connect your AI**, choose **MCP agents**. For Codex, open [Codex connections](https://twiggy-genie-nu-ten.vercel.app/codex) or select **Codex**. Run the command once in a terminal on the same computer as your browser.
@@ -101,7 +117,7 @@ New accounts start at **/welcome**. Save your food rules and start ordering with
 
 Pasted keys stay in the current tab by default. Choose **Save encrypted to my account** to use one across devices. OpenRouter sign-in saves the authorized key encrypted. Demo accounts only support tab storage. To remove a connection, choose **Manage** then **Disconnect**. Revoke the key with its provider if you also want it disabled outside Twiggy.
 
-Your selected provider receives the conversation and tool results. If a request fails, Genie may retry using its shared providers and marks the fallback in the reply.
+In hosted mode, your selected provider receives the conversation and tool results. If a request fails, Genie may retry using its shared providers and marks the fallback in the reply.
 
 ## Run it locally
 

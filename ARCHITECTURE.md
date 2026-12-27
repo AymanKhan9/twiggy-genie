@@ -8,6 +8,8 @@ flowchart LR
   codex([Codex CLI]) -->|OAuth with PKCE| mcp
   other([Claude, Cursor, any MCP client]) -->|bearer token| mcp
   web -->|session cookie| rest[REST API]
+  web -->|paired browser tab| companion[Local agent companion]
+  companion --> cli[Installed agent CLI]
   web -->|chat stream| agent[Agent loop]
   agent -->|short-lived token| mcp[MCP server, 8 tools]
   agent -->|optional user key| personal[OpenRouter, Gemini, OpenAI or Claude]
@@ -28,6 +30,8 @@ flowchart LR
 | `src/lib/orders.ts` | Cart, preview, confirmations, orders, status |
 | `src/lib/tools.ts`, `src/lib/mcp.ts` | The eight MCP tools and their schemas |
 | `src/lib/agent.ts`, `src/app/api/chat/route.ts` | Prompt, tool loop, and the code that handles "yes" |
+| `public/twiggy-bridge.mjs`, `src/components/local-agent.tsx` | Loopback companion and browser transport |
+| `src/lib/local-turn.ts` | Minimal food context, action schema and responses |
 | `src/lib/models.ts` | Model fallback chain |
 | `src/lib/chats.ts` | Saved chats, readable only by their owner |
 | `src/lib/sift.ts` | Counts and dishes for the landing page, worked out from the dataset with `blockersFor` |
@@ -96,6 +100,7 @@ Status is worked out from `placed_at`: placed, accepted after 15 seconds, prepar
 - **Waits are bounded.** Database queries stop after 10 seconds, a stalled model stream after 10, a whole turn after 60. A slow reply becomes an error message, not a hung page.
 - **Provider connections.** The server validates pasted keys against a fixed provider endpoint. The default is tab storage, cleared on logout. With consent, a personal account can keep a key per provider in Postgres. The server encrypts each key with AES-256-GCM using a fresh IV, binds it to the user and provider, and derives the encryption key from a server secret via HKDF. A database copy alone cannot reveal keys. The running server can decrypt them. Stored keys are never returned to the browser. Deleting a connection removes the local copy but does not revoke the upstream key.
 - **OpenRouter sign-in.** A signed-in user can authorize an OpenRouter key using OAuth with PKCE. An encrypted, HTTP-only cookie holds the verifier and state for up to ten minutes. The callback checks the account and state before exchanging the code server-side. Twiggy never handles the provider password.
+- **Local chat.** The AI SDK chat transport requests a prompt from the signed-in server. The browser sends it to the paired companion on 127.0.0.1 and posts the returned JSON back to the same chat route. Each phase checks account ownership and has a separate rate limit. The server validates a single allowlisted action against its MCP schema. A checkout confirmation bypasses the companion. The browser stores the random pairing code in session storage per Twiggy user. The local server checks the exact origin, host and code. The CLI runs in a fresh temporary directory with a filtered environment and no shell. Tool permissions depend on the client, especially for optional terminal-approved agents.
 - **Model choice.** Chat accepts a fixed list of model IDs. Only a matching browser session may use a stored key. External MCP tokens cannot select a user's saved credentials. The picker remembers the model ID locally, separate from saved chats.
 - **Shared fallback.** Genie tries the user's provider first when configured. If that request fails, shared Gemini and Groq models can receive the conversation. The reply identifies the models used and flags a switch to shared credentials. If every model fails, Genie runs a keyword search. The cart and checkout still work.
 - **Rate limits are fixed windows in Postgres.** Simple and shared between instances, but a burst across a window edge can pass twice the limit.

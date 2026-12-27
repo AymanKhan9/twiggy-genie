@@ -11,6 +11,8 @@ flowchart LR
   web -->|chat stream| agent[Agent loop]
   agent -->|selected chat agent| sandbox[Ephemeral Vercel Sandbox]
   sandbox --> sdk[Codex, Claude Agent, Pi or OpenCode SDK]
+  web -->|private sign-in frame| native[Per-user Claude Code or Antigravity sandbox]
+  agent -->|subscription turn| native
   agent -->|short-lived token| mcp[MCP server, 8 tools]
   agent -->|optional user key| personal[OpenRouter, Gemini, OpenAI or Claude]
   agent -->|default or fallback| models[Gemini, then Groq]
@@ -99,7 +101,8 @@ Status is worked out from `placed_at`: placed, accepted after 15 seconds, prepar
 - **Provider connections.** The server validates pasted keys against a fixed provider endpoint. The default is tab storage, cleared on logout. With consent, a personal account can keep a key per provider in Postgres. The server encrypts each key with AES-256-GCM using a fresh IV, binds it to the user and provider, and derives the encryption key from a server secret via HKDF. A database copy alone cannot reveal keys. The running server can decrypt them. Stored keys are never returned to the browser. Deleting a connection removes the local copy but does not revoke the upstream key.
 - **OpenRouter sign-in.** A signed-in user can authorize an OpenRouter key using OAuth with PKCE. An encrypted, HTTP-only cookie holds the verifier and state for up to ten minutes. The callback checks the account and state before exchanging the code server-side. Twiggy never handles the provider password.
 - **Model choice.** The server accepts configured models and the Codex IDs returned by the account’s model list. Only a matching browser session may run a hosted agent or use a stored key. External MCP tokens cannot select a user's saved credentials. The picker remembers the model ID locally, separate from saved chats.
-- **Hosted agents.** Each run installs the selected SDK from its lockfile in a new sandbox, restricts outbound traffic to the provider, then transfers only that job. The SDK proposes a reply or one validated food action. The server controls cart previews and order confirmation. Agent errors never switch providers.
+- **Hosted agents.** SDK runs use temporary sandboxes. Claude Code and Antigravity subscriptions use the official CLI in separate per-user environments. The agent proposes a reply or one validated food action. The server controls cart previews and order confirmation. Agent errors never switch providers.
+- **Private sign-in.** A short-lived frame served by the sandbox passes the pasted code directly to CLI stdin. Twiggy stores a sandbox name, the model list and lease times in Postgres. After authorization the sign-in port closes and Vercel retains one snapshot for up to seven days after use. Disconnect removes the mapping and requests deletion of the machine and its snapshots.
 - **Codex chat sessions.** The Codex app server handles device login. Twiggy streams the challenge and model IDs to the browser and encrypts the resulting session in Postgres. A per-user lease serializes token refresh. Revision checks prevent a late response from restoring a disconnected session. External Codex MCP grants remain independent.
 - **Shared fallback.** Genie tries the user's provider first when configured. If that request fails, shared Gemini and Groq models can receive the conversation. The reply identifies the models used and flags a switch to shared credentials. If every model fails, Genie runs a keyword search. The cart and checkout still work.
 - **Rate limits are fixed windows in Postgres.** Simple and shared between instances, but a burst across a window edge can pass twice the limit.

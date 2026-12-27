@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sign in with PROVIDER</title>
+<style nonce="NONCE">
+:root{color-scheme:light dark;font:15px/1.4 system-ui;color:light-dark(#10201a,#e8efeb)}
+body{margin:0}a{color:light-dark(#12503b,#8ed6b4);font-weight:600;text-underline-offset:4px}
+form{display:flex;gap:8px;margin-top:10px}input,button{border-radius:10px;font:inherit;padding:10px}
+input{min-width:0;flex:1;background:light-dark(#fff,#0e1613);border:1px solid light-dark(#84958c,#5f7469)}
+button{cursor:pointer;border:none;background:#fdc41f;color:#1f1800;font-weight:600;padding-inline:16px}
+p{font-size:13px;margin:8px 0}form[hidden]{display:none}
+</style>
+<a id="open" target="_blank" rel="noreferrer">Open PROVIDER sign-in ↗</a>
+<form><input type="password" required autocomplete="off" aria-label="Authorization code" placeholder="Paste the code here" maxlength="4096"><button disabled>Submit</button></form>
+<p role="status">Connecting to your private session…</p>
+<script nonce="NONCE">
+const token=location.hash.slice(1),form=document.querySelector('form'),input=form.querySelector('input'),state=document.querySelector('p');
+history.replaceState(null,'','/');
+const post=(path,body)=>fetch(path,{method:'POST',headers:{Authorization:'Bearer '+token},body,credentials:'omit',redirect:'error'});
+post('/link').then(async r=>{
+  if(!r.ok)throw Error();
+  document.querySelector('a').href=await r.text();
+  state.textContent='Enter only the code from the page you opened above.';
+  form.querySelector('button').disabled=false;
+}).catch(()=>state.textContent='Session unavailable. Cancel and sign in again.');
+form.onsubmit=async e=>{
+  e.preventDefault();
+  const body=input.value.trim();input.value='';
+  try{
+    const res=await post('/stdin',body);
+    if(!res.ok)throw Error();
+    form.hidden=true;document.querySelector('a').removeAttribute('href');
+    state.textContent='Checking your sign-in…';
+  }catch{state.textContent='Check the code or restart sign-in.'}
+};
+</script></html>

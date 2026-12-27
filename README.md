@@ -22,15 +22,18 @@ Good things to say: "masala dosa under 300", then "make it two", then "yes". As 
 
 ## Use an agent inside Twiggy
 
-Open **Connect your AI → Chat agents** on the website or select an agent in the chat model picker. The site runs the SDK on Vercel. You can close your terminal.
+Open **Connect your AI → Chat agents** or select an agent in the model picker. Twiggy runs the agent on Vercel. No local process is needed.
 
 - **Codex** uses **Sign in with ChatGPT**. Enter the code on OpenAI’s site and leave Twiggy open until the model list appears. This connects a new Codex session to your personal Twiggy account. Disconnect it in **Chat agents → Codex → Manage**. An OpenAI API key is a separate option.
-- **Claude Code** uses the Claude Agent SDK with an Anthropic API key. A Claude subscription alone does not provide this key.
+- **Claude Code** opens the official CLI's Claude sign-in. Select **Continue with Claude**, follow the link, approve the request and paste the code in the private sign-in panel. **Use an API key instead** selects the separate Claude Agent SDK integration.
+- **Antigravity** runs the official CLI. Choose **Continue with Google**, follow the link and paste the code into the private panel. The picker shows the account default and any models the CLI reports.
 - **Pi** and **OpenCode** run with Twiggy’s included Gemini model.
 
 Each turn sends the selected agent recent chat text, food rules, city, cart items and recent dish references. Startup can take several seconds. A failed agent run stays on that agent. The food tools, cart checks and order confirmation stay on Twiggy.
 
-The deployment needs Vercel Sandbox access and the schema in `src/lib/schema.sql`. For local development, configure Sandbox credentials for the same project. The SDK packages in `harness/` install inside temporary sandboxes using their own npm lockfiles. Each sign-in or turn uses sandbox compute.
+Claude Code and Antigravity each keep a private CLI environment for up to seven days after use. Provider sessions and CLI data can persist there. Open the agent and choose **Disconnect** to remove it. You can also revoke access directly with the provider. Never send login codes in chat.
+
+The deployment needs Vercel Sandbox access and the schema in `src/lib/schema.sql`. For local development, configure Sandbox credentials for the same project. SDK packages in `harness/` install in temporary sandboxes using their own npm lockfiles. Native CLIs use pinned publisher archives. Sign-ins and turns use sandbox compute, and persistent environments also use snapshot storage.
 
 ## Use Twiggy inside an external assistant
 

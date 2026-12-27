@@ -1,3 +1,4 @@
+import { nativeModels } from "@/lib/native-agents";
 import { codexModels } from "@/lib/codex-session";
 import { limitRate } from "@/lib/accounts";
 import { sessionUser } from "@/lib/auth";
@@ -8,8 +9,8 @@ import { canLink, listConnections, removeConnection, saveConnection } from "@/li
 
 export const GET = route(async (request) => {
   const user = await sessionUser(request.headers);
-  const [linked, codex] = await Promise.all([listConnections(user.id), codexModels(user.id)]);
-  return Response.json({ userId: user.id, canSave: canLink(user.email), linked, codex }, { headers: { "Cache-Control": "no-store" } });
+  const [linked, codex, native] = await Promise.all([listConnections(user.id), codexModels(user.id), nativeModels(user.id)]);
+  return Response.json({ userId: user.id, canSave: canLink(user.email), linked, codex, native }, { headers: { "Cache-Control": "no-store" } });
 });
 
 export const DELETE = route(async (request) => {

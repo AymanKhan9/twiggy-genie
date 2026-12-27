@@ -19,7 +19,9 @@ export function parseModelKey(provider: unknown, key: unknown): ModelKey | undef
   if (provider === "gemini" && !key.startsWith("sk-")) return { provider, key };
 }
 
-export type Choice = { id: string; name: string; provider: Provider | "twiggy" | "chatgpt"; model: string; harness?: "codex" | "claude" | "pi" | "opencode" };
+export type NativeAgent = "claude" | "antigravity";
+export type NativeModels = Partial<Record<NativeAgent, string[]>>;
+export type Choice = { native?: NativeAgent; id: string; name: string; provider: Provider | "twiggy" | "chatgpt"; model: string; harness?: "codex" | "claude" | "pi" | "opencode" };
 export const auto: Choice = { id: "auto", name: "Auto", provider: "twiggy", model: "" };
 export const choices: Choice[] = [
   auto,
@@ -34,13 +36,21 @@ export const choices: Choice[] = [
   { id: "anthropic", name: "Claude Haiku 4.5", provider: "anthropic", model: providers.anthropic.model },
 ];
 
-export function harnessChoices(models: string[]): Choice[] {
+export function harnessChoices(models: string[], native: NativeModels = {}): Choice[] {
   const codex = models.length ? models : [""];
   return [
     ...codex.map((model): Choice => ({
       id: "agent:codex:" + model, name: model ? "Codex · " + model : "Codex", model, provider: "chatgpt", harness: "codex",
     })),
-    { id: "agent:claude", name: "Claude Code", provider: "anthropic", model: providers.anthropic.model, harness: "claude" },
+    ...(["claude", "antigravity"] as const).flatMap(agent => {
+      const list = native[agent];
+      const label = agent === "claude" ? "Claude Code" : "Antigravity";
+      return (list?.length ? list : [""]).map((model): Choice => ({
+        id: "agent:subscription:" + agent + ":" + model, name: !model || model === "default" ? label : label + " · " + model,
+        model, native: agent, provider: "twiggy",
+      }));
+    }),
+    { id: "agent:claude", name: "Claude Code · API key", provider: "anthropic", model: providers.anthropic.model, harness: "claude" },
     { id: "agent:pi", name: "Pi", provider: "twiggy", model: providers.gemini.model, harness: "pi" },
     { id: "agent:opencode", name: "OpenCode", provider: "twiggy", model: providers.gemini.model, harness: "opencode" },
     { id: "agent:codex-api", name: "Codex · API key", provider: "openai", model: providers.openai.model, harness: "codex" },

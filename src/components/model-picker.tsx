@@ -16,10 +16,10 @@ export function ModelPicker({ accounts, busy, manage }: Props) {
   const { choice, account, tab } = accounts;
   const label = (provider: Choice["provider"]) => provider === "twiggy" ? "Twiggy" : provider === "chatgpt" ? "ChatGPT" : providers[provider].name;
   const available = (provider: Choice["provider"]) => provider === "chatgpt" ? accounts.codex.length > 0 : provider === "twiggy" || account.includes(provider) || tab.includes(provider);
-  const options = [...harnessChoices(accounts.codex), ...choices];
+  const options = [...harnessChoices(accounts.codex, accounts.native), ...choices];
   const matches = options.filter((item) => {
     const term = search.toLowerCase().trim();
-    return (item.name + " " + label(item.provider) + " " + item.model).toLowerCase().includes(term);
+    return (item.name + " " + (item.native === "antigravity" ? "Google" : label(item.provider)) + " " + item.model).toLowerCase().includes(term);
   });
   const close = () => {
     setOpen(false);
@@ -27,7 +27,7 @@ export function ModelPicker({ accounts, busy, manage }: Props) {
   };
   const pick = (item: Choice) => {
     close();
-    if (item.provider !== "twiggy" && !available(item.provider)) manage(item);
+    if (item.native ? !item.model : !available(item.provider)) manage(item);
     else accounts.select(item);
   };
   useEffect(() => {
@@ -46,10 +46,10 @@ export function ModelPicker({ accounts, busy, manage }: Props) {
     <div className="model-picker" ref={anchor} onBlur={(e) => {
       if (!e.currentTarget.contains(e.relatedTarget)) setOpen(false);
     }} onKeyDown={(e) => { if (e.key === "Escape") close(); }}>
-      <button type="button" ref={trigger} aria-label={`Choose model, ${choice.harness ? "Agent" : label(choice.provider)} ${choice.name}`}
+      <button type="button" ref={trigger} aria-label={`Choose model, ${choice.native || choice.harness ? "Agent" : label(choice.provider)} ${choice.name}`}
         aria-haspopup="dialog" aria-expanded={open} disabled={busy || !accounts.ready}
         onClick={() => { setSearch(""); setIndex(Math.max(0, options.findIndex(c => c.id === choice.id))); setOpen(!open); }}>
-        <span>{choice.harness ? "Agent" : choice.provider === "gemini" ? "Google" : label(choice.provider)}</span> {choice.name} <CaretUpDownIcon />
+        <span>{choice.native || choice.harness ? "Agent" : choice.provider === "gemini" ? "Google" : label(choice.provider)}</span> {choice.name} <CaretUpDownIcon />
       </button>
       {open && (
         <div className="model-menu" role="dialog" aria-label="Choose model">
@@ -70,7 +70,7 @@ export function ModelPicker({ accounts, busy, manage }: Props) {
           <div className="model-list">
             {matches.length === 0 && <p>No matching model</p>}
             {(["agents", "twiggy", ...providerIds] as const).map((provider) => {
-              const items = matches.filter(item => provider === "agents" ? item.harness : !item.harness && item.provider === provider);
+              const items = matches.filter(item => provider === "agents" ? item.native || item.harness : !item.native && !item.harness && item.provider === provider);
               if (!items.length) return null;
               const title = provider === "agents" ? "Chat agents" : label(provider);
               return <section key={provider} aria-label={title}>
@@ -79,7 +79,7 @@ export function ModelPicker({ accounts, busy, manage }: Props) {
                   <button key={item.id} type="button" aria-pressed={choice.id === item.id}
                     data-active={item === matches[index]} onClick={() => pick(item)}>
                     {item.name}
-                    {choice.id === item.id ? <CheckIcon weight="bold" /> : !available(item.provider) ? <PlusIcon /> : item.harness && <small>{item.provider === "twiggy" ? "Included" : "Connected"}</small>}
+                    {choice.id === item.id ? <CheckIcon weight="bold" /> : (item.native ? !item.model : !available(item.provider)) ? <PlusIcon /> : (item.native || item.harness) && <small>{!item.native && item.provider === "twiggy" ? "Included" : "Connected"}</small>}
                   </button>
                 ))}
               </section>;

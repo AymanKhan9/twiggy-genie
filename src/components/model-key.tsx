@@ -2,7 +2,7 @@
 
 import { CheckIcon, ArrowUpRightIcon, KeyIcon, PlugsConnectedIcon } from "@phosphor-icons/react/ssr";
 import { useEffect, useState, type FormEvent } from "react";
-import { auto, choices, harnessChoices, parseModelKey, providers, providerIds, type Choice, type Provider } from "@/lib/model-key";
+import { auto, choices, harnessChoices, parseModelKey, providers, providerIds, type Choice, type NativeAgent, type NativeModels, type Provider } from "@/lib/model-key";
 import { api, messageOf } from "./api";
 
 const storageKey = (userId: string, provider?: Provider) => `twiggy-model-key:${userId}${provider ? ":" + provider : ""}`;
@@ -40,7 +40,7 @@ export function forgetModelKey(userId: string) {
   } catch {}
 }
 
-type Links = { userId: string; linked: Provider[]; canSave: boolean; codex: string[] };
+type Links = { userId: string; linked: Provider[]; canSave: boolean; codex: string[]; native: NativeModels };
 
 export function useModelAccounts(userId: string, linkedRouter = false) {
   const [account, setAccount] = useState<Provider[]>([]);
@@ -49,6 +49,7 @@ export function useModelAccounts(userId: string, linkedRouter = false) {
   const [ready, setReady] = useState(false);
   const [problem, setProblem] = useState("");
   const [choice, setChoice] = useState(auto);
+  const [native, setNative] = useState<NativeModels>({});
   const [codex, setCodex] = useState<string[]>([]);
 
   const select = (next: Choice) => {
@@ -70,6 +71,7 @@ export function useModelAccounts(userId: string, linkedRouter = false) {
       if (data.userId !== userId) throw new Error("Account changed. Reload this page.");
       setAccount(data.linked);
       setCodex(data.codex);
+      setNative(data.native);
       setCanSave(data.canSave);
       let id = legacy?.provider ?? "";
       try { id = localStorage.getItem(preference(userId)) ?? id; } catch {}
@@ -78,8 +80,8 @@ export function useModelAccounts(userId: string, linkedRouter = false) {
         sessionStorage.removeItem(pending(userId));
         if (choices.some((item) => item.provider === "openrouter" && item.id === requested)) id = requested!;
       }
-      const next = [...choices, ...harnessChoices(data.codex)].find((item) => item.id === id);
-      if (next && (next.provider === "chatgpt" ? !!next.model :
+      const next = [...choices, ...harnessChoices(data.codex, data.native)].find((item) => item.id === id);
+      if (next && (next.native || next.provider === "chatgpt" ? !!next.model :
         next.provider === "twiggy" || local.includes(next.provider) || data.linked.includes(next.provider))) select(next);
     }).catch(() => {
       if (active) setProblem("Could not load saved connections. Reload to try again.");
@@ -98,7 +100,12 @@ export function useModelAccounts(userId: string, linkedRouter = false) {
     if (models.length) select(harnessChoices(models)[0]!);
     else if (choice.provider === "chatgpt") select(auto);
   }
-  return { userId, account, tab, canSave, ready, problem, choice, select, update, codex, updateCodex };
+  function updateNative(agent: NativeAgent, models: string[]) {
+    setNative(current => ({ ...current, [agent]: models }));
+    if (models.length) select(harnessChoices([], { [agent]: models }).find(item => item.native === agent)!);
+    else if (choice.native === agent) select(auto);
+  }
+  return { native, updateNative, userId, account, tab, canSave, ready, problem, choice, select, update, codex, updateCodex };
 }
 
 export type Accounts = ReturnType<typeof useModelAccounts>;

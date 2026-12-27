@@ -149,7 +149,7 @@ function Assistant({ active }: { active: boolean }) {
 }
 
 export function Connect({ accounts, initial }: { accounts: Accounts; initial?: Choice }) {
-  const [mode, setMode] = useState<"agents" | "mcp" | "key">(initial && initial.provider !== "chatgpt" ? "key" : "agents");
+  const [mode, setMode] = useState<"agents" | "mcp" | "key">(initial && !initial.native && initial.provider !== "chatgpt" ? "key" : "agents");
   const [requested, setRequested] = useState(initial);
   return (
     <div className="connections">

@@ -101,3 +101,13 @@ create table if not exists codex_sessions (
   models text[] not null default '{}',
   busy_until timestamptz
 );
+
+create table if not exists native_agents (
+  user_id text not null references "user"(id) on delete cascade,
+  agent text not null check (agent in ('claude', 'antigravity')),
+  box_name text unique not null,
+  models text[] not null default '{}',
+  busy_until timestamptz,
+  expires_at timestamptz not null,
+  primary key (user_id, agent)
+);

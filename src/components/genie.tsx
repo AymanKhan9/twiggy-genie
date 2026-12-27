@@ -217,7 +217,7 @@ export function Genie({ profile, options, initialCart, initialChats, initialChat
               onAdd={(dish_id) => changeCart({ dish_id })}
             />
           ))}
-          {status === "submitted" && <p className="working">{accounts.choice.harness ? "Running " + accounts.choice.name + "…" : "Genie is thinking"}</p>}
+          {status === "submitted" && <p className="working">{accounts.choice.native || accounts.choice.harness ? "Running " + accounts.choice.name + "…" : "Genie is thinking"}</p>}
           {(error || problem) && (
             <p className="problem" role="alert">
               {problem || chatProblem(error!)}

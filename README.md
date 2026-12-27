@@ -22,7 +22,18 @@ Good things to say: "masala dosa under 300", then "make it two", then "yes". As 
 
 ## Connect your own assistant
 
-At the end of sign-up or in **Connect your AI**, choose **MCP agent**. Pick your app and select **Create MCP token**. Twiggy shows the setup for Claude Code, Claude Desktop or Cursor. For another client, choose **Any MCP client** and copy the Streamable HTTP URL and either the Authorization value or the bare token. Clients that require OAuth alone cannot connect.
+At the end of sign-up or in **Connect your AI**, choose **MCP agent**. Pick your app and select **Create MCP token**. Switch apps to see different instructions for the same token.
+
+| Agent | Setup |
+|---|---|
+| Gemini CLI | Run the user-level command and open Gemini in a trusted folder. Check `/mcp`. |
+| Codex | Add the Twiggy section to `~/.codex/config.toml`. Start a new session and check `/mcp`. |
+| Pi | Use the built-in `pi mcp add` command and check `pi mcp list`. |
+| OpenClaw | Put the token in the Gateway host’s private `.env`, merge the server into `mcp.servers` and run `openclaw mcp doctor twiggy --probe`. |
+| Claude Code, Claude Desktop, Cursor | Use the command, desktop bridge or Cursor install link. |
+| OpenCode, Copilot CLI, VS Code (Copilot), Antigravity, Cline, Kiro, Qwen Code, Windsurf, Zed | Merge the generated Twiggy entry into your personal settings. Keep it out of version control. |
+
+For another client, choose **Any MCP client** and copy the Streamable HTTP URL and either the Authorization value or the bare token. Clients that require OAuth alone cannot connect.
 
 This token lets an agent search, change your cart, place and cancel orders as you for 30 days. Only give it to an agent you trust. Copy it before you close the setup. Your agent uses its own model and needs no model API key from Twiggy.
 

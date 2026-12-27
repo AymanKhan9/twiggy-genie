@@ -8,6 +8,7 @@ import appDark from "../../public/app-dark.webp";
 import appLight from "../../public/app-light.webp";
 import thali from "../../public/thali.jpg";
 import tiffin from "../../public/tiffin.jpg";
+import { AgentExample } from "./agent-example";
 import { DishMark } from "./dish-mark";
 import { Personas } from "./personas";
 
@@ -25,10 +26,6 @@ const turns = [
   { said: "Swap it for something milder", done: "Finds a gentler dish that still fits your rules." },
   { said: "Haan, order karo", done: "Only now is the order placed." },
 ];
-
-const command = `claude mcp add --scope user --transport http twiggy \\
-  https://twiggy-genie-nu-ten.vercel.app/mcp \\
-  --header "Authorization: Bearer YOUR_TOKEN"`;
 
 const stage = (index: number) => ({ "--stage": index }) as CSSProperties;
 
@@ -110,10 +107,10 @@ export function Landing() {
           <div className="mcp-copy">
             <h2>Already have an AI? Let it order.</h2>
             <p>
-              Genie works through eight MCP tools. Your own assistant can use the same ones with a token from your
-              account, under the same rules.
+              Use Gemini CLI, Codex, Pi, OpenClaw or another MCP client. Get a personal token under “Connect your AI”
+              when you sign up or from the chat sidebar.
             </p>
-            <pre>{command}</pre>
+            <AgentExample />
           </div>
           <div className="tools">
             <div>

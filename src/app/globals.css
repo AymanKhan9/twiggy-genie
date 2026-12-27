@@ -1349,15 +1349,50 @@ dialog > .problem {
   font-weight: 600;
 }
 
-.connect ol {
-  display: grid;
-  gap: 1rem;
-  padding-left: 1.25rem;
-  list-style: decimal;
+.agent-choices {
+  gap: 0.375rem;
 }
 
-.connect .snippet {
-  margin-top: 0.5rem;
+.agent-choices span {
+  padding: 0.375rem 0.75rem;
+}
+
+.agent-steps,
+.agent-example {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.75rem;
+}
+
+.agent-steps {
+  padding-top: 1rem;
+  border-top: 1px solid var(--line);
+}
+
+.agent-steps > h3 {
+  font-size: 1.25rem;
+}
+
+.agent-example label {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem;
+  font-weight: 600;
+}
+
+.agent-example select {
+  background: var(--surface);
+  border: 1px solid var(--edge);
+  border-radius: var(--pill);
+  padding: 0.5rem 0.875rem;
+  cursor: pointer;
+}
+
+.agent-example pre {
+  margin-top: 0.375rem;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
 }
 
 .connect .saved {
@@ -1367,12 +1402,10 @@ dialog > .problem {
   gap: 1rem;
 }
 
-.snippet + .snippet {
-  margin-top: 1rem;
-}
-
 .snippet > div {
   display: flex;
+  flex-wrap: wrap;
+  overflow-wrap: anywhere;
   align-items: center;
   justify-content: space-between;
 }

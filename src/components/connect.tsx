@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { agents, agentSetup, type Agent } from "@/lib/agent-setup";
 import { api, messageOf } from "./api";
 import { ModelKey } from "./model-key";
 
@@ -28,83 +29,25 @@ function Snippet({ label, text }: { label: string; text: string }) {
   );
 }
 
-const apps = ["Any MCP client", "Claude Code", "Claude Desktop", "Cursor"] as const;
-type App = (typeof apps)[number];
-
-const tryIt = <li>Ask it: "Find me a masala dosa on Twiggy."</li>;
-
-function Steps({ app, token }: { app: App; token: string }) {
-  const url = `${location.origin}/mcp`;
-  const bearer = `Bearer ${token}`;
-
-  if (app === "Claude Code") {
-    const command = `claude mcp add --scope user --transport http twiggy ${url} --header "Authorization: ${bearer}"`;
-    return (
-      <ol>
-        <li>
-          Run this in your terminal. It works from any folder.
-          <Snippet label="Command" text={command} />
-        </li>
-        <li>Start a new Claude Code session. Sessions that are already open will not see Twiggy.</li>
-        {tryIt}
-      </ol>
-    );
-  }
-
-  if (app === "Claude Desktop") {
-    const twiggy = {
-      command: "npx",
-      args: ["-y", "mcp-remote", url, "--header", "Authorization:${TWIGGY_AUTH}"],
-      env: { TWIGGY_AUTH: bearer },
-    };
-    return (
-      <ol>
-        <li>Install Node.js if you do not have it.</li>
-        <li>
-          In Claude Desktop, open Settings, Developer, Edit Config, and add this. If the file already has settings, keep
-          them and add only the mcpServers part.
-          <Snippet label="claude_desktop_config.json" text={JSON.stringify({ mcpServers: { twiggy } }, null, 2)} />
-        </li>
-        <li>Quit Claude Desktop fully and open it again.</li>
-        {tryIt}
-      </ol>
-    );
-  }
-
-  if (app === "Cursor") {
-    const twiggy = { url, headers: { Authorization: bearer } };
-    const install = `cursor://anysphere.cursor-deeplink/mcp/install?name=twiggy&config=${encodeURIComponent(btoa(JSON.stringify(twiggy)))}`;
-    return (
-      <ol>
-        <li>
-          <a className="button" href={install}>
-            Add to Cursor
-          </a>
-        </li>
-        <li>Press Install when Cursor asks.</li>
-        {tryIt}
-        <li>
-          If the button does nothing, add this to the file yourself.
-          <Snippet label="~/.cursor/mcp.json" text={JSON.stringify({ mcpServers: { twiggy } }, null, 2)} />
-        </li>
-      </ol>
-    );
-  }
-
+function Steps({ app, token }: { app: Agent; token: string }) {
+  const setup = agentSetup(app, location.origin + "/mcp", token);
   return (
-    <>
-      <p>Choose Streamable HTTP. Set the Authorization header to the value below, including “Bearer”.</p>
-      <Snippet label="MCP server URL" text={url} />
-      <Snippet label="Authorization" text={bearer} />
-      <p>If your client has a bearer token field, paste just the token.</p>
-      <Snippet label="Token only" text={token} />
-      <p>Save, reconnect and ask your agent to find a masala dosa on Twiggy.</p>
-    </>
+    <div className="agent-steps">
+      <h3>{app} setup</h3>
+      {setup.install && <a className="button primary" href={setup.install}>Add to Cursor</a>}
+      <p>{setup.instructions}</p>
+      {setup.snippets.some(({ label }) => label.endsWith(".json")) && (
+        <p>Keep your existing settings. Merge only the twiggy entry into the matching section.</p>
+      )}
+      {setup.snippets.map(({ label, text }) => <Snippet key={label} label={label} text={text} />)}
+      <p>{setup.check}</p>
+      <p>Try asking “Find me a masala dosa on Twiggy.”</p>
+    </div>
   );
 }
 
 function Assistant() {
-  const [app, setApp] = useState<App>("Any MCP client");
+  const [app, setApp] = useState<Agent>("Any MCP client");
   const [token, setToken] = useState("");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
@@ -122,11 +65,11 @@ function Assistant() {
   return (
     <section className="connect">
       <h2>Connect your agent to Twiggy</h2>
-      <p>Order from your own AI app using Twiggy’s MCP server. Your app needs to support bearer tokens or custom headers.</p>
+      <p>Pick your app to get its MCP setup. You can switch apps without creating another token.</p>
       <fieldset>
         <legend>Which app do you use?</legend>
-        <div className="choices">
-          {apps.map((name) => (
+        <div className="choices agent-choices">
+          {agents.map((name) => (
             <label key={name}>
               <input type="radio" name="app" checked={app === name} onChange={() => setApp(name)} />
               <span>{name}</span>
@@ -139,7 +82,7 @@ function Assistant() {
           {error}
         </p>
       )}
-      <p>Only share this 30-day token with a trusted agent. It can place and cancel orders as you. Copy it before closing.</p>
+      <p>This 30-day token lets your agent place and cancel orders. Copy it before closing and keep it out of shared files.</p>
       {token ? (
         <Steps key={app} app={app} token={token} />
       ) : (

@@ -120,12 +120,14 @@
 .serving, .serving .food-photo { transition:transform .28s var(--ease) }
 .serving[data-covered=true] { transform:scale(0) }
 .serving[data-covered=true] .food-photo { transform:scale(1.8) rotate(-12deg) }
-.sift-stage figcaption {
-  display:flex; gap:12px; align-items:baseline; margin-top:24px;
-  font-size:20px; font-weight:650; animation:label-dish .28s var(--ease);
+.sift-stage figcaption { display:grid; margin-top:24px; font-size:20px; font-weight:650 }
+/* Switch both labels on the same animation clock as the circular reveal. */
+.sift-stage figcaption > div {
+  grid-area:1/1; display:flex; gap:12px; align-items:baseline;
+  visibility:hidden; transition:visibility 0s 80ms;
 }
-@keyframes label-dish { from { transform:translateY(4px) } }
-.sift-stage figcaption div { margin-right:auto }
+.sift-stage figcaption [data-served=true] { visibility:visible }
+.sift-stage figcaption div div { margin-right:auto }
 .sift-stage small { display:block; font-size:16px; color:var(--muted); font-weight:400 }
 .turns { background:var(--leaf); color:var(--ground); overflow:clip }
 .sequence { position:relative }
@@ -142,11 +144,11 @@
 .sequence li { position:relative; display:flex; justify-content:flex-end }
 .sequence li[data-upcoming=true] { transform:translateY(var(--answer)) }
 .sequence li[data-upcoming=true] button {
-  color:rgb(255 253 246 / 80%); background:transparent; border-color:rgb(255 253 246 / 44%);
+  color:rgb(255 253 246 / 80%); background:transparent; border-color:rgb(255 253 246 / 32%);
 }
 @media (hover:hover) {
   .sequence li button[aria-pressed=false]:hover {
-    color:var(--ground); border-color:var(--ground); background:rgb(255 253 246 / 16%);
+    color:var(--ground); border-color:var(--turmeric); background:rgb(255 253 246 / 16%);
   }
 }
 .sequence button {
@@ -165,9 +167,7 @@
 .sequence .genie-reply {
   position:absolute; inset:100% 0 auto; height:var(--answer); margin:0;
   display:flex; align-items:center; gap:12px; text-wrap:pretty; font-weight:550;
-  animation:answer .28s var(--ease) backwards;
 }
-@keyframes answer { from { transform:translateX(-8px) } }
 .genie-reply svg { color:var(--turmeric); flex:none; width:40px; height:40px }
 .genie-reply svg path:last-child { stroke:var(--leaf) }
 .sequence .past-reply { display:none }
@@ -181,14 +181,17 @@
 }
 @media (min-width:897px) {
   /* The 36px answer and 12px gap stay reserved as each reply arrives. */
-  .sequence ol { row-gap:48px }
+  .sequence ol { row-gap:48px; max-width:464px }
   .sequence li[data-upcoming=true] { transform:none }
+  .sequence [data-upcoming=true] + [data-upcoming=true] { transform:translateY(-24px) }
+  .sequence [data-upcoming=true] + [data-upcoming=true] + [data-upcoming=true] { transform:translateY(-48px) }
   .sequence .genie-reply { height:auto; top:calc(100% + 8px) }
   .genie-reply svg { width:32px; height:32px }
 }
 @media (min-width:360px) and (max-width:767px) and (min-height:840px) {
-  .sequence ol { padding-top:36px }
-  .sequence li:has(~ li [aria-pressed=true]) { transform:translateY(-36px) }
+  .sequence ol { padding-bottom:calc(var(--answer) + 36px) }
+  .sequence li:not(:first-child):has([aria-pressed=true]) { transform:translateY(36px) }
+  .sequence li:has(.past-reply) ~ li[data-upcoming=true] { transform:translateY(calc(var(--answer) + 36px)) }
   .sequence li:not(:has(+ li [aria-pressed=true])) .past-reply { display:none }
   .sequence .past-reply { height:36px; font-size:14px }
   .past-reply svg { width:20px; height:20px }
@@ -253,7 +256,13 @@
 .mcp-copy { min-width:0 }
 .landing .agent-example { gap:16px }
 .agent-example p { color:var(--muted); font-size:16px }
-.landing .agent-example select { max-width:100% }
+.landing .agent-example select {
+  max-width:100%; min-height:44px; padding-inline:16px 40px; appearance:none;
+  background:var(--surface) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 16 16'%3E%3Cpath d='m3 6 5 5 5-5' stroke='%2310201a' fill='none' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") no-repeat right 16px center;
+}
+@media (forced-colors:active) {
+  .landing .agent-example select { appearance:auto; background-image:none }
+}
 .landing .agent-example pre { white-space:pre-wrap; overflow-wrap:anywhere; background:var(--ink); color:var(--ground); padding:20px }
 .agent-example a { color:var(--leaf); font-weight:650; width:fit-content }
 .tools {
@@ -337,7 +346,7 @@
   .sift-stage small { font-size:14px }
   .sift-stage button { min-height:44px }
   .sift-stage button strong { font-size:24px }
-  .sequence ol { --answer:52px; margin-top:20px }
+  .sequence ol { --answer:44px; margin-top:20px }
   .sequence button { min-height:44px; font-size:24px; padding:4px 16px }
   .ticket-frame { transform:none }
   .sequence .genie-reply { gap:8px; font-size:16px }
@@ -428,13 +437,14 @@
 @keyframes arrive-at-table { from { transform:translateY(24px) } }
 @keyframes pass-order { to { transform:translateX(-32%) } }
 @keyframes print-ticket { from { transform:translateY(12%) rotate(-6deg) } }
-@keyframes open-reply { from { transform:scaleY(.12) } }
+@keyframes open-reply { from { transform:scale(var(--reply-scale,.4)) } }
 @media (prefers-reduced-motion:no-preference) {
+  .sequence li { transition:transform .28s var(--ease) }
+  .sequence :is(.genie-reply,.past-reply) {
+    transform-origin:top left; animation:open-reply .28s var(--ease) backwards;
+  }
   @media (max-width:896px) {
-    .sequence li { transition:transform .28s var(--ease) }
-    .sequence :is(.genie-reply,.past-reply) {
-      transform-origin:top; animation:open-reply .28s var(--ease) backwards;
-    }
+    .sequence { --reply-scale:.12 }
   }
   .hero h1 > span { animation:lift-type .48s var(--ease) backwards }
   .hero h1 > span:last-child { animation-delay:80ms }

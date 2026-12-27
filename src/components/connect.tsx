@@ -7,7 +7,12 @@ import { ModelKey } from "./model-key";
 function Snippet({ label, text }: { label: string; text: string }) {
   const [copied, setCopied] = useState("Copy");
   const copy = async () => {
-    setCopied(await navigator.clipboard.writeText(text).then(() => "Copied", () => "Select and copy it"));
+    try {
+      await navigator.clipboard.writeText(text);
+      setCopied("Copied");
+    } catch {
+      setCopied("Select and copy");
+    }
     setTimeout(() => setCopied("Copy"), 1500);
   };
   return (
@@ -23,7 +28,7 @@ function Snippet({ label, text }: { label: string; text: string }) {
   );
 }
 
-const apps = ["Claude Code", "Claude Desktop", "Cursor", "Another app"] as const;
+const apps = ["Any MCP client", "Claude Code", "Claude Desktop", "Cursor"] as const;
 type App = (typeof apps)[number];
 
 const tryIt = <li>Ask it: "Find me a masala dosa on Twiggy."</li>;
@@ -88,18 +93,18 @@ function Steps({ app, token }: { app: App; token: string }) {
 
   return (
     <>
-      <p>
-        Use any app that takes a remote MCP server with a custom header. Apps that only offer OAuth sign-in will not
-        work yet.
-      </p>
-      <Snippet label="Server address" text={url} />
-      <Snippet label="Authorization header" text={bearer} />
+      <p>Choose Streamable HTTP. Set the Authorization header to the value below, including “Bearer”.</p>
+      <Snippet label="MCP server URL" text={url} />
+      <Snippet label="Authorization" text={bearer} />
+      <p>If your client has a bearer token field, paste just the token.</p>
+      <Snippet label="Token only" text={token} />
+      <p>Save, reconnect and ask your agent to find a masala dosa on Twiggy.</p>
     </>
   );
 }
 
 function Assistant() {
-  const [app, setApp] = useState<App>("Claude Code");
+  const [app, setApp] = useState<App>("Any MCP client");
   const [token, setToken] = useState("");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
@@ -116,8 +121,8 @@ function Assistant() {
 
   return (
     <section className="connect">
-      <h2>Order from Claude, Cursor or another app</h2>
-      <p>It orders as you, with the same food rules. Your Twiggy key lasts 30 days and is shown once, so keep it private.</p>
+      <h2>Connect your agent to Twiggy</h2>
+      <p>Order from your own AI app using Twiggy’s MCP server. Your app needs to support bearer tokens or custom headers.</p>
       <fieldset>
         <legend>Which app do you use?</legend>
         <div className="choices">
@@ -134,22 +139,28 @@ function Assistant() {
           {error}
         </p>
       )}
+      <p>Only share this 30-day token with a trusted agent. It can place and cancel orders as you. Copy it before closing.</p>
       {token ? (
-        <Steps app={app} token={token} />
+        <Steps key={app} app={app} token={token} />
       ) : (
-        <button type="button" disabled={busy} onClick={create}>
-          {busy ? "Creating your key" : "Create my key and show the steps"}
+        <button type="button" className="primary" disabled={busy} onClick={create}>
+          {busy ? "Creating token…" : "Create MCP token"}
         </button>
       )}
     </section>
   );
 }
 
-export function Connect() {
+export function Connect({ userId }: { userId: string }) {
+  const [mode, setMode] = useState<"mcp" | "key">("mcp");
   return (
-    <>
-      <Assistant />
-      <ModelKey />
-    </>
+    <div className="connections">
+      <div className="modes" role="group" aria-label="AI setup">
+        <button type="button" aria-pressed={mode === "mcp"} onClick={() => setMode("mcp")}>MCP agent</button>
+        <button type="button" aria-pressed={mode === "key"} onClick={() => setMode("key")}>API key</button>
+      </div>
+      <div hidden={mode !== "mcp"}><Assistant /></div>
+      <div hidden={mode !== "key"}><ModelKey userId={userId} /></div>
+    </div>
   );
 }

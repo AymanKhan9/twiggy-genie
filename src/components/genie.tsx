@@ -3,27 +3,19 @@
 import { useChat } from "@ai-sdk/react";
 import { DefaultChatTransport } from "ai";
 import { ArrowUpIcon, ListIcon, NotePencilIcon, StopIcon, XIcon } from "@phosphor-icons/react/ssr";
-import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import type { ChatSummary } from "@/lib/chats";
 import type { Profile } from "@/lib/profile";
 import { api, messageOf, type Cart, type Order } from "./api";
 import { Bill } from "./bill";
 import { Connect } from "./connect";
-import { forgetModelKey, savedModelKey } from "./model-key";
+import { forgetModelKey, modelHeaders } from "./model-key";
 import { Message, orderMessage, type GenieMessage } from "./message";
 import { PastChats } from "./past-chats";
 import { ProfileForm, type ProfileOptions } from "./profile-form";
 
 const HISTORY = 12;
 const SAVED = 40;
-
-const transport = new DefaultChatTransport<GenieMessage>({
-  api: "/api/chat",
-  prepareSendMessagesRequest: ({ messages }) => {
-    const key = savedModelKey();
-    return { body: { messages: messages.slice(-HISTORY) }, headers: key ? { "x-gemini-key": key } : undefined };
-  },
-});
 
 function chatProblem(error: Error) {
   try {
@@ -70,6 +62,13 @@ export function Genie({ profile, options, initialCart, initialChats, initialChat
   const unsaved = useRef(false);
   const log = useRef<HTMLDivElement>(null);
   const composer = useRef<HTMLInputElement>(null);
+  const transport = useMemo(() => new DefaultChatTransport<GenieMessage>({
+    api: "/api/chat",
+    prepareSendMessagesRequest: ({ messages }) => ({
+      body: { messages: messages.slice(-HISTORY) },
+      headers: modelHeaders(profile.userId),
+    }),
+  }), [profile.userId]);
   const { messages, setMessages, sendMessage, status, error, stop } = useChat<GenieMessage>({
     id: chat.id,
     messages: chat.messages,
@@ -158,7 +157,7 @@ export function Genie({ profile, options, initialCart, initialChats, initialChat
 
   const logOut = async () => {
     await api("/api/auth/sign-out", "POST", {});
-    forgetModelKey();
+    forgetModelKey(profile.userId);
     location.assign("/");
   };
 
@@ -256,7 +255,7 @@ export function Genie({ profile, options, initialCart, initialChats, initialChat
       )}
       {open === "connect" && (
         <Dialog title="Connect your AI" onClose={() => setOpen(undefined)}>
-          <Connect />
+          <Connect userId={profile.userId} />
         </Dialog>
       )}
     </div>

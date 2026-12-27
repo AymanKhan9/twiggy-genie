@@ -109,18 +109,18 @@ export function ProfileForm({ profile, options, onSaved }: { profile?: Profile; 
   );
 }
 
-export function ProfileSetup({ name, options }: { name: string; options: ProfileOptions }) {
+export function ProfileSetup({ userId, name, options }: { userId: string; name: string; options: ProfileOptions }) {
   const [saved, setSaved] = useState(false);
   if (saved) {
     return (
       <main className="setup">
         <p className="wordmark">Twiggy Genie</p>
         <h1>You are ready to order</h1>
-        <p>Genie works right away. The two extras below are optional, and stay under "Connect your AI" for later.</p>
+        <p>Start now or set up your own AI below. You can do either setup later under “Connect your AI”.</p>
         <a className="button primary" href="/">
           Start ordering
         </a>
-        <Connect />
+        <Connect userId={userId} />
       </main>
     );
   }

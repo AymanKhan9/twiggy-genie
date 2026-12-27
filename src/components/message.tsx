@@ -5,7 +5,7 @@ import { readable, type Order } from "./api";
 import { DishMark } from "./dish-mark";
 import { Tracker } from "./tracker";
 
-type Metadata = { models?: string[]; steps?: number; latencyMs?: number };
+type Metadata = { models?: string[]; steps?: number; latencyMs?: number; keyFallback?: boolean };
 export type GenieMessage = UIMessage<Metadata>;
 
 type Dish = {
@@ -168,6 +168,7 @@ export function Message({ message, current, onSay, onAdd }: Props) {
       {order && <Tracker key={last!.data!.order_id} initial={last!.data as Order} />}
       {latencyMs !== undefined && (
         <footer>
+          {message.metadata?.keyFallback && "Used Twiggy’s backup · "}
           {steps ? `${models?.join(", ")}, ${steps} ${steps === 1 ? "step" : "steps"}` : "Handled in code, no model"},{" "}
           {(latencyMs / 1000).toFixed(1)} s
         </footer>

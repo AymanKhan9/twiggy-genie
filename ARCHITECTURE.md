@@ -9,7 +9,8 @@ flowchart LR
   web -->|session cookie| rest[REST API]
   web -->|chat stream| agent[Agent loop]
   agent -->|short-lived token| mcp[MCP server, 8 tools]
-  agent --> models[Gemini, then Groq]
+  agent -->|optional user key| personal[Gemini, OpenAI or Claude]
+  agent -->|default or fallback| models[Gemini, then Groq]
   rest --> rules
   mcp --> rules[Commerce rules in src/lib]
   rules --> data[(Dataset in memory)]
@@ -89,7 +90,8 @@ Status is worked out from `placed_at`: placed, accepted after 15 seconds, prepar
 
 - **A direct MCP client can approve twice without asking its user.** The server can prove that a preview happened and that the cart did not change. It cannot prove that a person said yes inside someone else's assistant. The refusal text tells the assistant to ask, and Genie enforces it in code, but over raw MCP this depends on the client.
 - **Waits are bounded.** Database queries stop after 10 seconds, a stalled model stream after 10, a whole turn after 60. A slow reply becomes an error message, not a hung page.
-- **Free models only.** The chain tries Gemini Flash Lite first and falls through to other Gemini and Groq models on errors and limits. If all of them are busy, Genie says so and runs a plain keyword search, and the cart and checkout still work. Quality can vary with the model that answered, so each reply shows which one it was. A user can add their own Gemini key, which is tried first. It is kept in that browser, sent with each chat message, and never saved or logged by the server. The cost is that a script running on the page could read it, so logging out removes it.
+- **Optional model key.** The signed-in user can verify a Gemini, OpenAI or Anthropic key via `POST /api/model-key`. The server checks model metadata at a fixed provider URL. This checks access without generating a reply and cannot guarantee available inference quota. The key lives in account-specific session storage in the tab. A script running on the page could read it. The browser includes it in chat request headers and removes it on sign-out. The server creates a provider client for that request only, keeps the key out of chat history, and omits provider errors from logs.
+- **Shared fallback.** Genie tries the user's provider first when configured. If that request fails, shared Gemini and Groq models can receive the conversation. The reply identifies the models used and flags a switch to shared credentials. If every model fails, Genie runs a keyword search. The cart and checkout still work.
 - **Rate limits are fixed windows in Postgres.** Simple and shared between instances, but a burst across a window edge can pass twice the limit.
 - **Travel time is straight-line distance at 20 km/h.** The dataset has no roads.
 - **`is_open` decides whether a restaurant can take orders.** `open_hours` is shown but not enforced, because the dataset marks 12 evening-only restaurants as open all day. The flag is the clearer signal of the two.

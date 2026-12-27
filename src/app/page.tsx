@@ -19,7 +19,7 @@ export default async function Page({ searchParams }: Props) {
 
   const options = { areasByCity, diets: [...diets], allergens: knownAllergens };
   const profile = await getProfile(session.user.id);
-  if (!profile) return <ProfileSetup name={session.user.name} options={options} />;
+  if (!profile) return <ProfileSetup userId={session.user.id} name={session.user.name} options={options} />;
 
   const { chat } = await searchParams;
   const [cart, usuals, chats, opened] = await Promise.all([

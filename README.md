@@ -22,7 +22,9 @@ Good things to say: "masala dosa under 300", then "make it two", then "yes". As 
 
 ## Connect your own assistant
 
-The easy way: create an account. The last step of sign-up, and "Connect your AI" in the app later, gives you a key and the exact steps for Claude Code, Claude Desktop, Cursor or another app.
+At the end of sign-up or in **Connect your AI**, choose **MCP agent**. Pick your app and select **Create MCP token**. Twiggy shows the setup for Claude Code, Claude Desktop or Cursor. For another client, choose **Any MCP client** and copy the Streamable HTTP URL and either the Authorization value or the bare token. Clients that require OAuth alone cannot connect.
+
+This token lets an agent search, change your cart, place and cancel orders as you for 30 days. Only give it to an agent you trust. Copy it before you close the setup. Your agent uses its own model and needs no model API key from Twiggy.
 
 By hand, get a token for a new test user:
 
@@ -68,9 +70,13 @@ Or for Claude Desktop, in Settings, Developer, Edit Config (needs Node.js, then 
 }
 ```
 
-Genie's own chat needs no key. You can add your own Gemini API key in the app if you want it to use your quota first.
-
 Tools: `search_restaurants`, `get_menu`, `add_to_cart`, `view_cart`, `preview_order`, `place_order`, `track_order`, `cancel_order`. `pnpm try-mcp` runs a full order against the live server, including the refusals.
+
+## Use your API key in Genie
+
+Genie works without setup. To use your own quota, select **API key** at sign-up or in **Connect your AI**. Choose Gemini, OpenAI or Claude, paste a provider API key and select **Verify and save key**. Verification checks access to the selected model. Chat can incur provider charges. This does not use a chat subscription.
+
+Twiggy keeps one verified key per account in this tab and sends it through the server for chat. Choose **Remove key** to change provider or return to the default. Signing out in the tab also clears it. Older Gemini keys saved across tabs need to be re-entered. If the provider fails, Genie can send the message to its shared models and marks the fallback in the reply.
 
 ## Run it locally
 
@@ -149,7 +155,8 @@ Most of this code was written with AI. This is what was used and how it was chec
 | Claude Code | Writing most of the code, tests and docs, and debugging |
 | GPT-6.3 Astra, Gemini Neon | Reviewing the plan before any code was written |
 | GPT-6.3 Astra | Generating the three food photos in `public` |
-| Gemini and Groq models | Running Genie itself |
+| Codex | Implementing and testing MCP setup and optional model keys |
+| Gemini and Groq models | Running Genie by default |
 
 Where AI advice was rejected:
 

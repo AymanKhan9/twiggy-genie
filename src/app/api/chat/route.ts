@@ -38,6 +38,8 @@ function writeText(writer: UIMessageStreamWriter, text: string) {
 export const POST = route(async (request) => {
   const started = Date.now();
   const profile = await requireProfile(request.headers);
+  const owner = request.headers.get("x-model-user");
+  if (owner && owner !== profile.userId) throw new RuleError("UNAUTHENTICATED", "Your account changed. Reload the page.");
   await limitRate(`chat:${profile.userId}`, 20, 60);
   const messages = (await readBody(request, chatInput)).messages.slice(-HISTORY) as ChatMessage[];
   const latest = messages.at(-1)!;
@@ -92,11 +94,14 @@ export const POST = route(async (request) => {
         return;
       }
 
-      const { model, used } = modelChain(modelsFor(request.headers.get("x-gemini-key")));
+      const key = request.headers.get("x-model-key") ?? request.headers.get("x-gemini-key");
+      const provider = request.headers.get("x-model-provider") ?? "gemini";
+      const { model, used, usedShared } = modelChain(modelsFor(key, provider));
       const cart = await viewCart(profile);
       const usuals = await usualDishes(profile.userId);
       const result = streamText({
         model,
+        providerOptions: { openai: { store: false, reasoningEffort: "minimal", strictJsonSchema: false } },
         maxRetries: 0,
         abortSignal: request.signal,
         timeout: MODEL_TIMEOUT,
@@ -153,6 +158,7 @@ export const POST = route(async (request) => {
         type: "message-metadata",
         messageMetadata: {
           models: [...new Set(used)],
+          keyFallback: Boolean(key) && usedShared(),
           steps: used.length,
           inputTokens: usage?.inputTokens,
           outputTokens: usage?.outputTokens,

@@ -1,7 +1,10 @@
 import type { LanguageModelV4, LanguageModelV4CallOptions } from "@ai-sdk/provider";
+import { createAnthropic } from "@ai-sdk/anthropic";
+import { createOpenAI } from "@ai-sdk/openai";
 import { createGoogle } from "@ai-sdk/google";
 import { createGroq } from "@ai-sdk/groq";
 import { setTimeout as sleep } from "node:timers/promises";
+import { parseModelKey, providers } from "./model-key";
 
 const RESPONSE_TIMEOUT_MS = 8_000;
 const COOLDOWN_MS = 30_000;
@@ -10,7 +13,7 @@ const SECOND_ROUND_DELAY_MS = 4_000;
 const google = createGoogle({ apiKey: process.env.GEMINI_API_KEY });
 const groq = createGroq({ apiKey: process.env.GROQ_API_KEY });
 
-const FIRST_CHOICE = "gemini-3.5-flash-lite";
+const FIRST_CHOICE = providers.gemini.model;
 
 const sharedModels: LanguageModelV4[] = [
   google(FIRST_CHOICE),
@@ -21,8 +24,22 @@ const sharedModels: LanguageModelV4[] = [
   google("gemini-3.6-flash"),
 ];
 
-export const modelsFor = (ownKey?: string | null): LanguageModelV4[] =>
-  ownKey && /^[\w.-]{20,200}$/.test(ownKey) ? [createGoogle({ apiKey: ownKey })(FIRST_CHOICE), ...sharedModels] : sharedModels;
+export function modelsFor(ownKey?: string | null, provider = "gemini"): LanguageModelV4[] {
+  const credential = parseModelKey(provider, ownKey);
+  if (!credential) return sharedModels;
+  const options = {
+    apiKey: credential.key,
+    fetch: (input: RequestInfo | URL, init?: RequestInit) => fetch(input, { ...init, redirect: "error" }),
+  };
+  switch (credential.provider) {
+    case "openai":
+      return [createOpenAI(options).chat(providers.openai.model), ...sharedModels];
+    case "anthropic":
+      return [createAnthropic(options)(providers.anthropic.model), ...sharedModels];
+    case "gemini":
+      return [createGoogle(options)(FIRST_CHOICE), ...sharedModels];
+  }
+}
 
 const coolingUntil = new WeakMap<LanguageModelV4, number>();
 
@@ -30,6 +47,7 @@ export class ModelsUnavailable extends Error {}
 
 export function modelChain(models = sharedModels) {
   const used: string[] = [];
+  let usedShared = false;
   let preferred: LanguageModelV4 | undefined;
 
   async function firstWorking<T>(
@@ -47,13 +65,13 @@ export function modelChain(models = sharedModels) {
       try {
         const result = await run(model, { ...options, abortSignal: AbortSignal.any(signals) });
         preferred = model;
+        if (sharedModels.includes(model)) usedShared = true;
         used.push(model.modelId);
         return result;
       } catch (error) {
         if (options.abortSignal?.aborted) throw error;
         coolingUntil.set(model, Date.now() + COOLDOWN_MS);
-        const reason = error instanceof Error ? error.message.slice(0, 300) : "unknown error";
-        console.warn(`${model.modelId} failed, trying the next model: ${reason}`);
+        console.warn(`${model.modelId} failed, trying the next model`);
       } finally {
         clearTimeout(timer);
       }
@@ -69,5 +87,5 @@ export function modelChain(models = sharedModels) {
     doGenerate: (options) => firstWorking(options, (candidate, callOptions) => candidate.doGenerate(callOptions)),
     doStream: (options) => firstWorking(options, (candidate, callOptions) => candidate.doStream(callOptions)),
   };
-  return { model, used };
+  return { model, used, usedShared: () => usedShared };
 }

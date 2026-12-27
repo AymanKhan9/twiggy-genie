@@ -1,0 +1,39 @@
+import { limitRate } from "@/lib/accounts";
+import { sessionUser } from "@/lib/auth";
+import { RuleError } from "@/lib/errors";
+import { route } from "@/lib/http";
+import { parseModelKey, providers } from "@/lib/model-key";
+
+export const POST = route(async (request) => {
+  const user = await sessionUser(request.headers);
+  await limitRate(`model-key:${user.id}`, 10, 60);
+  const credential = parseModelKey(request.headers.get("x-model-provider"), request.headers.get("x-model-key"));
+  if (!credential) throw new RuleError("INVALID_INPUT", "Check the provider and API key.");
+  const { provider, key } = credential;
+  const { name, model } = providers[provider];
+  const headers = new Headers();
+  let url: string;
+  switch (provider) {
+    case "gemini":
+      url = `https://generativelanguage.googleapis.com/v1beta/models/${model}`;
+      headers.set("x-goog-api-key", key);
+      break;
+    case "openai":
+      url = `https://api.openai.com/v1/models/${model}`;
+      headers.set("Authorization", `Bearer ${key}`);
+      break;
+    case "anthropic":
+      url = `https://api.anthropic.com/v1/models/${model}`;
+      headers.set("x-api-key", key);
+      headers.set("anthropic-version", "2023-06-01");
+      break;
+  }
+  const response = await fetch(url, {
+    headers, cache: "no-store", redirect: "error", signal: AbortSignal.timeout(8000),
+  }).catch(() => undefined);
+  if (!response || response.status >= 500 || response.status === 429) {
+    throw new RuleError("PROVIDER_UNAVAILABLE", `Could not check with ${name}. Please try again later.`);
+  }
+  if (!response.ok) throw new RuleError("INVALID_INPUT", `Check your ${name} key and its access to ${model}.`);
+  return { userId: user.id };
+});

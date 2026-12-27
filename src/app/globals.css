@@ -1326,11 +1326,18 @@ dialog > .problem {
   width: fit-content;
 }
 
-.connect + .connect,
-.setup > .button + .connect {
-  margin-top: 1.75rem;
-  padding-top: 1.75rem;
+.setup > .connections {
+  padding-top: 1.25rem;
   border-top: 1px solid var(--line);
+}
+
+.connections,
+.connect > * {
+  min-width: 0;
+}
+
+.connections .modes button {
+  padding-inline: 0.5rem;
 }
 
 .connect h2 {
@@ -1355,6 +1362,7 @@ dialog > .problem {
 
 .connect .saved {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 1rem;
 }

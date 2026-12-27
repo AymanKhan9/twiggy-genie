@@ -1,0 +1,9 @@
+{
+  "name": "twiggy-opencode",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "@opencode-ai/sdk": "1.19.6",
+    "opencode-linux-x64-baseline": "1.19.6"
+  }
+}

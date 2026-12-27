@@ -93,3 +93,11 @@ create table if not exists agent_links (
   refresh_hash text unique
 );
 create index if not exists agent_links_user on agent_links (user_id);
+
+create table if not exists codex_sessions (
+  user_id text primary key references "user"(id) on delete cascade,
+  revision uuid not null default gen_random_uuid(),
+  encrypted_session text,
+  models text[] not null default '{}',
+  busy_until timestamptz
+);

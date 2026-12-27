@@ -2110,3 +2110,35 @@ dialog > .problem {
   cursor: pointer;
   margin-bottom: 0.75rem;
 }
+
+.connections .modes {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.connections .modes button, .model-picker > button, .model-list button {
+  white-space: normal;
+  overflow-wrap: anywhere;
+  line-height: 1.2;
+}
+.connections .modes button {
+  padding-inline: 0.25rem;
+}
+.model-list small {
+  color: var(--muted);
+  flex: none;
+}
+.device-code {
+  display: grid;
+  justify-items: start;
+  gap: 0.75rem;
+}
+.device-code strong {
+  font-size: 1.5rem;
+  font-family: monospace;
+  letter-spacing: 0.1em;
+  user-select: all;
+}
+.provider-form select {
+  display: block;
+  width: 100%;
+  margin-top: 0.5rem;
+}

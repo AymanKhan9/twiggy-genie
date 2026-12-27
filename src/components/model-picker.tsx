@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { CaretUpDownIcon, CheckIcon, MagnifyingGlassIcon, PlugsConnectedIcon, PlusIcon } from "@phosphor-icons/react/ssr";
-import { choices, providers, providerIds, type Choice } from "@/lib/model-key";
+import { choices, harnessChoices, providers, providerIds, type Choice } from "@/lib/model-key";
 import type { Accounts } from "./model-key";
 
 type Props = { accounts: Accounts; busy: boolean; manage: (choice?: Choice) => void };
@@ -14,9 +14,10 @@ export function ModelPicker({ accounts, busy, manage }: Props) {
   const anchor = useRef<HTMLDivElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);
   const { choice, account, tab } = accounts;
-  const label = (provider: Choice["provider"]) => provider === "twiggy" ? "Twiggy" : providers[provider].name;
-  const available = (provider: Choice["provider"]) => provider === "twiggy" || account.includes(provider) || tab.includes(provider);
-  const matches = choices.filter((item) => {
+  const label = (provider: Choice["provider"]) => provider === "twiggy" ? "Twiggy" : provider === "chatgpt" ? "ChatGPT" : providers[provider].name;
+  const available = (provider: Choice["provider"]) => provider === "chatgpt" ? accounts.codex.length > 0 : provider === "twiggy" || account.includes(provider) || tab.includes(provider);
+  const options = [...harnessChoices(accounts.codex), ...choices];
+  const matches = options.filter((item) => {
     const term = search.toLowerCase().trim();
     return (item.name + " " + label(item.provider) + " " + item.model).toLowerCase().includes(term);
   });
@@ -45,10 +46,10 @@ export function ModelPicker({ accounts, busy, manage }: Props) {
     <div className="model-picker" ref={anchor} onBlur={(e) => {
       if (!e.currentTarget.contains(e.relatedTarget)) setOpen(false);
     }} onKeyDown={(e) => { if (e.key === "Escape") close(); }}>
-      <button type="button" ref={trigger} aria-label={`Choose model, ${label(choice.provider)} ${choice.name}`}
+      <button type="button" ref={trigger} aria-label={`Choose model, ${choice.harness ? "Agent" : label(choice.provider)} ${choice.name}`}
         aria-haspopup="dialog" aria-expanded={open} disabled={busy || !accounts.ready}
-        onClick={() => { setSearch(""); setIndex(choices.indexOf(choice)); setOpen(!open); }}>
-        <span>{choice.provider === "gemini" ? "Google" : label(choice.provider)}</span> {choice.name} <CaretUpDownIcon />
+        onClick={() => { setSearch(""); setIndex(Math.max(0, options.findIndex(c => c.id === choice.id))); setOpen(!open); }}>
+        <span>{choice.harness ? "Agent" : choice.provider === "gemini" ? "Google" : label(choice.provider)}</span> {choice.name} <CaretUpDownIcon />
       </button>
       {open && (
         <div className="model-menu" role="dialog" aria-label="Choose model">
@@ -68,22 +69,23 @@ export function ModelPicker({ accounts, busy, manage }: Props) {
           </label>
           <div className="model-list">
             {matches.length === 0 && <p>No matching model</p>}
-            {(["twiggy", ...providerIds] as const).map((provider) => {
-              const items = matches.filter((item) => item.provider === provider);
+            {(["agents", "twiggy", ...providerIds] as const).map((provider) => {
+              const items = matches.filter(item => provider === "agents" ? item.harness : !item.harness && item.provider === provider);
               if (!items.length) return null;
-              return <section key={provider} aria-label={label(provider)}>
-                <h3>{label(provider)} <span>{provider === "twiggy" ? "Included" : available(provider) ? "Connected" : "Connect"}</span></h3>
+              const title = provider === "agents" ? "Chat agents" : label(provider);
+              return <section key={provider} aria-label={title}>
+                <h3>{title} <span>{provider === "agents" ? "Hosted" : provider === "twiggy" ? "Included" : available(provider) ? "Connected" : "Connect"}</span></h3>
                 {items.map((item) => (
                   <button key={item.id} type="button" aria-pressed={choice.id === item.id}
                     data-active={item === matches[index]} onClick={() => pick(item)}>
                     {item.name}
-                    {choice.id === item.id ? <CheckIcon weight="bold" /> : !available(provider) && <PlusIcon />}
+                    {choice.id === item.id ? <CheckIcon weight="bold" /> : !available(item.provider) ? <PlusIcon /> : item.harness && <small>{item.provider === "twiggy" ? "Included" : "Connected"}</small>}
                   </button>
                 ))}
               </section>;
             })}
           </div>
-          <button type="button" onClick={() => { close(); manage(); }}><PlugsConnectedIcon /> Manage providers</button>
+          <button type="button" onClick={() => { close(); manage(); }}><PlugsConnectedIcon /> Manage connections</button>
         </div>
       )}
     </div>

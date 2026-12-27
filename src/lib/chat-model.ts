@@ -9,6 +9,7 @@ export async function chatModels(headers: Headers, userId: string) {
   if (!id) return { models: modelsFor(supplied, headers.get("x-model-provider") ?? "gemini"), personal: !!supplied };
   const choice = choices.find((item) => item.id === id);
   if (!choice) throw new RuleError("INVALID_INPUT", "Unknown model.");
+  if (choice.provider === "chatgpt") throw new RuleError("INVALID_INPUT", "Choose a Codex model.");
   if (choice.provider === "twiggy") {
     const shared = modelsFor();
     const first = shared.find((item) => item.modelId === choice.model);

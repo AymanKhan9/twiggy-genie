@@ -19,7 +19,7 @@ export function parseModelKey(provider: unknown, key: unknown): ModelKey | undef
   if (provider === "gemini" && !key.startsWith("sk-")) return { provider, key };
 }
 
-export type Choice = { id: string; name: string; provider: Provider | "twiggy"; model: string };
+export type Choice = { id: string; name: string; provider: Provider | "twiggy" | "chatgpt"; model: string; harness?: "codex" | "claude" | "pi" | "opencode" };
 export const auto: Choice = { id: "auto", name: "Auto", provider: "twiggy", model: "" };
 export const choices: Choice[] = [
   auto,
@@ -33,3 +33,16 @@ export const choices: Choice[] = [
   { id: "openai", name: "GPT-5 mini", provider: "openai", model: providers.openai.model },
   { id: "anthropic", name: "Claude Haiku 4.5", provider: "anthropic", model: providers.anthropic.model },
 ];
+
+export function harnessChoices(models: string[]): Choice[] {
+  const codex = models.length ? models : [""];
+  return [
+    ...codex.map((model): Choice => ({
+      id: "agent:codex:" + model, name: model ? "Codex · " + model : "Codex", model, provider: "chatgpt", harness: "codex",
+    })),
+    { id: "agent:claude", name: "Claude Code", provider: "anthropic", model: providers.anthropic.model, harness: "claude" },
+    { id: "agent:pi", name: "Pi", provider: "twiggy", model: providers.gemini.model, harness: "pi" },
+    { id: "agent:opencode", name: "OpenCode", provider: "twiggy", model: providers.gemini.model, harness: "opencode" },
+    { id: "agent:codex-api", name: "Codex · API key", provider: "openai", model: providers.openai.model, harness: "codex" },
+  ];
+}

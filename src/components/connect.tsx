@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { agents, agentSetup, type Agent } from "@/lib/agent-setup";
 import { api, messageOf } from "./api";
 import type { Choice } from "@/lib/model-key";
+import { ChatAgents } from "./chat-agents";
 import { ModelKey, type Accounts } from "./model-key";
 
 function Snippet({ label, text }: { label: string; text: string }) {
@@ -82,7 +83,7 @@ export function CodexLinks() {
     {allowed === false ? <p>Sign in with a personal account to keep Codex connected.</p> : <>
       {links.map((link) => (
         <div className="agent-link" key={link.id}>
-          <div><strong>Codex connected · {link.canOrder ? "Browsing and orders" : "Browsing only"}</strong>
+          <div><strong>Codex MCP access · {link.canOrder ? "Browsing and orders" : "Browsing only"}</strong>
             <small>Linked {new Date(link.createdAt).toLocaleString()}</small></div>
           <button type="button" disabled={busy} onClick={() => disconnect(link.id)}>Disconnect</button>
         </div>
@@ -115,7 +116,8 @@ function Assistant({ active }: { active: boolean }) {
 
   return (
     <section className="connect">
-      <h2>Connect your agent to Twiggy</h2>
+      <h2>Order from your agent</h2>
+      <p>MCP lets an external agent use Twiggy tools. To chat with Codex here, sign in under Chat agents.</p>
       <fieldset>
         <legend>Which app do you use?</legend>
         <div className="choices agent-choices">
@@ -147,15 +149,18 @@ function Assistant({ active }: { active: boolean }) {
 }
 
 export function Connect({ accounts, initial }: { accounts: Accounts; initial?: Choice }) {
-  const [mode, setMode] = useState<"mcp" | "key">("key");
+  const [mode, setMode] = useState<"agents" | "mcp" | "key">(initial && initial.provider !== "chatgpt" ? "key" : "agents");
+  const [requested, setRequested] = useState(initial);
   return (
     <div className="connections">
       <div className="modes" role="group" aria-label="AI setup">
+        <button type="button" aria-pressed={mode === "agents"} onClick={() => setMode("agents")}>Chat agents</button>
         <button type="button" aria-pressed={mode === "key"} onClick={() => setMode("key")}>Providers</button>
         <button type="button" aria-pressed={mode === "mcp"} onClick={() => setMode("mcp")}>MCP agents</button>
       </div>
+      {mode === "agents" && <ChatAgents accounts={accounts} initial={initial} addKey={item => { setRequested(item); setMode("key"); }} />}
       <div hidden={mode !== "mcp"}><Assistant active={mode === "mcp"} /></div>
-      <div hidden={mode !== "key"}><ModelKey accounts={accounts} initial={initial} /></div>
+      <div hidden={mode !== "key"}><ModelKey key={requested?.id} accounts={accounts} initial={requested} /></div>
     </div>
   );
 }

@@ -20,7 +20,21 @@ Open the app and pick Asha, Rahul or Meera. Each click creates a fresh account, 
 
 Good things to say: "masala dosa under 300", then "make it two", then "yes". As Asha, "butter chicken please" is refused. "Order 10 biryanis for the office" asks twice.
 
-## Connect your own assistant
+## Use an agent inside Twiggy
+
+Open **Connect your AI → Chat agents** on the website or select an agent in the chat model picker. The site runs the SDK on Vercel. You can close your terminal.
+
+- **Codex** uses **Sign in with ChatGPT**. Enter the code on OpenAI’s site and leave Twiggy open until the model list appears. This connects a new Codex session to your personal Twiggy account. Disconnect it in **Chat agents → Codex → Manage**. An OpenAI API key is a separate option.
+- **Claude Code** uses the Claude Agent SDK with an Anthropic API key. A Claude subscription alone does not provide this key.
+- **Pi** and **OpenCode** run with Twiggy’s included Gemini model.
+
+Each turn sends the selected agent recent chat text, food rules, city, cart items and recent dish references. Startup can take several seconds. A failed agent run stays on that agent. The food tools, cart checks and order confirmation stay on Twiggy.
+
+The deployment needs Vercel Sandbox access and the schema in `src/lib/schema.sql`. For local development, configure Sandbox credentials for the same project. The SDK packages in `harness/` install inside temporary sandboxes using their own npm lockfiles. Each sign-in or turn uses sandbox compute.
+
+## Use Twiggy inside an external assistant
+
+MCP access lets the external assistant call Twiggy’s food tools. To run Codex in the website, use the separate ChatGPT sign-in above.
 
 At the end of sign-up or in **Connect your AI**, choose **MCP agents**. For Codex, open [Codex connections](https://twiggy-genie-nu-ten.vercel.app/codex) or select **Codex**. Run the command once in a terminal on the same computer as your browser.
 
@@ -101,7 +115,7 @@ New accounts start at **/welcome**. Save your food rules and start ordering with
 
 Pasted keys stay in the current tab by default. Choose **Save encrypted to my account** to use one across devices. OpenRouter sign-in saves the authorized key encrypted. Demo accounts only support tab storage. To remove a connection, choose **Manage** then **Disconnect**. Revoke the key with its provider if you also want it disabled outside Twiggy.
 
-Your selected provider receives the conversation and tool results. If a request fails, Genie may retry using its shared providers and marks the fallback in the reply.
+Direct chat models receive the conversation and tool results. If a request fails, Genie may retry using its shared providers and marks the fallback in the reply.
 
 ## Run it locally
 

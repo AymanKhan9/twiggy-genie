@@ -9,6 +9,8 @@ import { RuleError } from "@/lib/errors";
 import { readBody, route } from "@/lib/http";
 import { isApproval, isHinglish } from "@/lib/language";
 import { handleMcp } from "@/lib/mcp";
+import { selectHarness } from "@/lib/harness";
+import { harnessPrompt, runHarnessTurn } from "@/lib/harness-turn";
 import { modelChain } from "@/lib/models";
 import { chatModels } from "@/lib/chat-model";
 import { usualDishes, viewCart } from "@/lib/orders";
@@ -51,7 +53,8 @@ export const POST = route(async (request) => {
   const userText = textOf(latest);
   const lastReply = messages.at(-2);
   const confirmationId = isApproval(userText) ? confirmationShownIn(lastReply) : undefined;
-  const selection = confirmationId ? undefined : await chatModels(request.headers, profile.userId);
+  const agent = confirmationId ? undefined : await selectHarness(request.headers, profile.userId);
+  const selection = confirmationId || agent ? undefined : await chatModels(request.headers, profile.userId);
   const hinglish = isHinglish(userText);
   const userTexts = messages.filter((message) => message.role === "user").map(textOf);
   const mentioned = userTexts.flatMap(allergensMentioned);
@@ -98,8 +101,23 @@ export const POST = route(async (request) => {
         return;
       }
 
-      const { model, used, usedShared } = modelChain(selection?.models);
       const cart = await viewCart(profile);
+      if (agent) {
+        let turn;
+        try {
+          turn = await agent.plan(harnessPrompt(profile, cart, messages), request.signal);
+        } catch (error) {
+          if (!request.signal.aborted) writeText(writer, error instanceof RuleError ? error.message : "The agent could not respond. Reconnect or try again.");
+          return;
+        }
+        request.signal.throwIfAborted();
+        writeText(writer, await runHarnessTurn(turn, runTool, hinglish));
+        writer.write({ type: "message-metadata", messageMetadata: {
+          models: [agent.label], steps: 1, latencyMs: Date.now() - started,
+        } });
+        return;
+      }
+      const { model, used, usedShared } = modelChain(selection?.models);
       const usuals = await usualDishes(profile.userId);
       const result = streamText({
         model,

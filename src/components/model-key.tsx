@@ -2,7 +2,7 @@
 
 import { CheckIcon, ArrowUpRightIcon, KeyIcon, PlugsConnectedIcon } from "@phosphor-icons/react/ssr";
 import { useEffect, useState, type FormEvent } from "react";
-import { auto, choices, parseModelKey, providers, providerIds, type Choice, type Provider } from "@/lib/model-key";
+import { auto, choices, harnessChoices, parseModelKey, providers, providerIds, type Choice, type Provider } from "@/lib/model-key";
 import { api, messageOf } from "./api";
 
 const storageKey = (userId: string, provider?: Provider) => `twiggy-model-key:${userId}${provider ? ":" + provider : ""}`;
@@ -21,7 +21,7 @@ function savedModelKey(userId: string, provider?: Provider) {
 
 export function modelHeaders(userId: string, choice?: Choice) {
   const provider = choice?.provider;
-  const saved = provider === "twiggy" ? undefined : savedModelKey(userId, provider);
+  const saved = provider === "twiggy" || provider === "chatgpt" ? undefined : savedModelKey(userId, provider);
   const headers: Record<string, string> = { "x-model-user": userId };
   if (choice) headers["x-model-choice"] = choice.id;
   if (saved && (!provider || saved.provider === provider)) {
@@ -40,7 +40,7 @@ export function forgetModelKey(userId: string) {
   } catch {}
 }
 
-type Links = { userId: string; linked: Provider[]; canSave: boolean };
+type Links = { userId: string; linked: Provider[]; canSave: boolean; codex: string[] };
 
 export function useModelAccounts(userId: string, linkedRouter = false) {
   const [account, setAccount] = useState<Provider[]>([]);
@@ -49,6 +49,7 @@ export function useModelAccounts(userId: string, linkedRouter = false) {
   const [ready, setReady] = useState(false);
   const [problem, setProblem] = useState("");
   const [choice, setChoice] = useState(auto);
+  const [codex, setCodex] = useState<string[]>([]);
 
   const select = (next: Choice) => {
     setChoice(next);
@@ -68,6 +69,7 @@ export function useModelAccounts(userId: string, linkedRouter = false) {
       if (!active) return;
       if (data.userId !== userId) throw new Error("Account changed. Reload this page.");
       setAccount(data.linked);
+      setCodex(data.codex);
       setCanSave(data.canSave);
       let id = legacy?.provider ?? "";
       try { id = localStorage.getItem(preference(userId)) ?? id; } catch {}
@@ -76,8 +78,9 @@ export function useModelAccounts(userId: string, linkedRouter = false) {
         sessionStorage.removeItem(pending(userId));
         if (choices.some((item) => item.provider === "openrouter" && item.id === requested)) id = requested!;
       }
-      const next = choices.find((item) => item.id === id);
-      if (next && (next.provider === "twiggy" || local.includes(next.provider) || data.linked.includes(next.provider))) select(next);
+      const next = [...choices, ...harnessChoices(data.codex)].find((item) => item.id === id);
+      if (next && (next.provider === "chatgpt" ? !!next.model :
+        next.provider === "twiggy" || local.includes(next.provider) || data.linked.includes(next.provider))) select(next);
     }).catch(() => {
       if (active) setProblem("Could not load saved connections. Reload to try again.");
     }).finally(() => { if (active) setReady(true); });
@@ -90,14 +93,19 @@ export function useModelAccounts(userId: string, linkedRouter = false) {
     if (mode !== "remove") select(requested?.provider === provider ? requested : choices.find((item) => item.provider === provider)!);
     else if (choice.provider === provider) select(auto);
   };
-  return { userId, account, tab, canSave, ready, problem, choice, select, update };
+  function updateCodex(models: string[]) {
+    setCodex(models);
+    if (models.length) select(harnessChoices(models)[0]!);
+    else if (choice.provider === "chatgpt") select(auto);
+  }
+  return { userId, account, tab, canSave, ready, problem, choice, select, update, codex, updateCodex };
 }
 
 export type Accounts = ReturnType<typeof useModelAccounts>;
 
 export function ModelKey({ accounts, initial }: { accounts: Accounts; initial?: Choice }) {
   const { userId, account, tab, canSave, ready, problem, update } = accounts;
-  const [open, setOpen] = useState<Provider | undefined>(initial?.provider === "twiggy" ? undefined : initial?.provider);
+  const [open, setOpen] = useState<Provider | undefined>(initial?.provider === "twiggy" || initial?.provider === "chatgpt" ? undefined : initial?.provider);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
 
@@ -148,7 +156,8 @@ export function ModelKey({ accounts, initial }: { accounts: Accounts; initial?: 
 
   return (
     <section className="accounts" aria-label="Model providers">
-      <p>Genie works without setup. Connect a provider to use your own credits. If a request fails, Twiggy may retry with its shared models.</p>
+      <p>{initial?.harness ? "This agent uses your provider API credits. Twiggy runs it in an isolated sandbox with no fallback to shared models." :
+        "Connect a provider to use your own credits. For direct models, Twiggy may retry with shared models if a request fails."}</p>
       {problem && <p role="alert" className="problem">{problem}</p>}
       {!ready && <p role="status">Loading connections…</p>}
       {ready && providerIds.map((id) => {

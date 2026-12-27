@@ -8,7 +8,8 @@ export default async function CodexPage() {
   return (
     <main className="agent-consent">
       <a href="/" className="wordmark">Twiggy Genie</a>
-      <h1>Codex connections</h1>
+      <h1>Codex MCP access</h1>
+      <p>This lets Codex use Twiggy tools. To use Codex inside Twiggy, <a href="/">open chat</a> and choose Codex in the model picker.</p>
       {session ? <>
         <p>Signed in as <strong>{session.user.email}</strong></p>
         <CodexLinks />

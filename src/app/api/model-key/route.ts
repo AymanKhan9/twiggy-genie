@@ -1,3 +1,4 @@
+import { codexModels } from "@/lib/codex-session";
 import { limitRate } from "@/lib/accounts";
 import { sessionUser } from "@/lib/auth";
 import { RuleError } from "@/lib/errors";
@@ -7,7 +8,8 @@ import { canLink, listConnections, removeConnection, saveConnection } from "@/li
 
 export const GET = route(async (request) => {
   const user = await sessionUser(request.headers);
-  return { userId: user.id, canSave: canLink(user.email), linked: await listConnections(user.id) };
+  const [linked, codex] = await Promise.all([listConnections(user.id), codexModels(user.id)]);
+  return Response.json({ userId: user.id, canSave: canLink(user.email), linked, codex }, { headers: { "Cache-Control": "no-store" } });
 });
 
 export const DELETE = route(async (request) => {

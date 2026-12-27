@@ -35,7 +35,7 @@ export function Landing() {
         <div className="spread">
           <section className="hero">
             <div className="cover-copy">
-              <h1>Order dinner<br />by <span>saying it.<Brush /></span></h1>
+              <h1><span>Order dinner</span><br /><span>by <span>saying it.<Brush /></span></span></h1>
               <p>Chat in English or Hinglish. Genie checks your diet, allergies and budget. It never orders until you say yes.</p>
               <div className="cover-actions">
                 <a href="#start" className="button primary">Try Twiggy Genie <ArrowRightIcon size={22} /></a>
@@ -54,7 +54,9 @@ export function Landing() {
             <div className="platter-pin">
               <div className="platter">
                 <Leaves /><Chilli /><Flourish />
-                <Image src={thali} alt="A vegetarian thali with rice, dal, roti and sides on a steel plate" priority sizes="(max-width: 48rem) 84vw, 50vw" />
+                <Image src={thali} alt="A vegetarian thali with rice, dal, roti and sides on a steel plate"
+                  preload decoding="sync" sizes="(max-width: 48rem) 84vw, 50vw"
+                  placeholder={thali.blurDataURL?.startsWith("data:image/") ? thali.blurDataURL as `data:image/${string}` : "blur"} />
               </div>
             </div>
           </div>

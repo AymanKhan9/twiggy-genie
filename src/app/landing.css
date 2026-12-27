@@ -3,6 +3,8 @@
   --page: min(100% - 2 * var(--gutter), 1280px);
   --display: var(--font-anek), sans-serif;
   --strip: 72px;
+  --spring: cubic-bezier(.2,1.4,.4,1);
+  --paper: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='144' height='144'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.86' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Cpath opacity='.068' filter='url(%23n)' d='M0 0h144v144H0z'/%3E%3C/svg%3E");
   --plate: min(45vw, 70svh, 688px);
   overflow: clip;
 }
@@ -11,7 +13,7 @@
   width:var(--page); margin-inline:auto;
 }
 .site-nav {
-  position:absolute; inset:0 0 auto; z-index:1; height:96px;
+  position:absolute; inset:0 0 auto; z-index:1; height:80px;
   display:flex; align-items:center; justify-content:space-between; gap:32px;
 }
 .site-nav a, .cover-actions a { text-decoration:none; font-weight:550 }
@@ -29,8 +31,10 @@
 .cover-copy { z-index:1 }
 .hero h1 { font-size:clamp(80px,9.35vw,144px); line-height:.91; width:max-content }
 .landing h2 { font-size:clamp(48px,5.9vw,88px); line-height:.98 }
+.hero h1 > span { display:inline-block }
 .hero h1 span, .sift h2 span { position:relative; white-space:nowrap }
 .hero h1 svg, .sift h2 svg { position:absolute; left:0; bottom:-.17em; height:.19em; width:100%; color:var(--chilli) }
+.hero h1 svg { bottom:-.21em }
 .hero p { width:min(44%, 41ch); margin-block:48px 32px; text-wrap:balance; font-size:clamp(18px,1.48vw,24px); line-height:1.45 }
 .cover-actions, .cover-actions a { display:flex; align-items:center }
 .cover-actions { gap:28px }
@@ -47,7 +51,7 @@
   background-image:repeating-linear-gradient(90deg, var(--thread) 0 8px, transparent 8px 16px),
     repeating-linear-gradient(0deg, var(--thread) 0 8px, transparent 8px 16px);
   background-blend-mode:multiply;
-  border-left:12px double var(--ground);
+  border-left:12px double var(--ground); box-shadow:0 4px 16px rgb(16 32 26 / 8%);
 }
 .order-strip {
   position:absolute; inset:auto 0 0; overflow:hidden;
@@ -62,7 +66,7 @@
 .platter { position:relative; width:var(--plate); aspect-ratio:1; margin-right:calc(23% - var(--plate) / 2) }
 .platter img {
   display:block; width:100%; height:100%; border-radius:50%;
-  box-shadow:var(--float); position:relative;
+  box-shadow:0 4px 8px rgb(16 32 26 / 16%), var(--float); position:relative;
 }
 .platter svg { position:absolute }
 .curry-leaves { width:29%; left:-6%; bottom:66%; transform:rotate(6deg) }
@@ -90,6 +94,10 @@
 }
 .sift-stage button:not([aria-pressed=true]):hover { background:var(--sunken) }
 .sift-stage button[aria-pressed=true] { font-weight:650 }
+.sift-stage button[aria-pressed=true] strong { animation:count-in .28s var(--spring) }
+.sift-stage button svg { animation:tick .28s var(--spring) }
+@keyframes count-in { from { transform:translateY(20%) scale(.9) } }
+@keyframes tick { from { transform:scale(.5) rotate(-32deg) } }
 .sift-stage button span { flex:none; width:20px; display:grid; place-items:center }
 .sift-stage button strong { margin-left:auto; font-size:28px; line-height:1 }
 .sift-stage figure { margin:0; width:min(100%, 60svh); justify-self:center }
@@ -102,17 +110,20 @@
   content:""; position:absolute; left:50%; top:-8px; width:16px; height:16px;
   border-radius:50%; background:var(--leaf); box-shadow:0 0 0 4px var(--ground);
 }
-.serving {
-  position:absolute; inset:7%; opacity:0; transform:translateX(12%) rotate(28deg) scale(.8);
-  transition:opacity .28s ease, transform .48s var(--ease);
+/* Reveal each dish through the same circular rim. The photo inside counters the scale. */
+.plate-window {
+  position:absolute; inset:7%; overflow:hidden; border-radius:50%; box-shadow:var(--float);
 }
-.serving[data-position=past] { transform:translateX(-12%) rotate(-28deg) scale(.8) }
-.serving[data-position=here] { opacity:1; transform:none }
-.serving .food-photo { border-radius:50%; width:100%; box-shadow:var(--float) }
+.serving { position:absolute; inset:0; overflow:hidden; border-radius:50% }
+.serving .food-photo { width:100%; border-radius:0 }
+.serving, .serving .food-photo { transition:transform .28s var(--ease) }
+.serving[data-covered=true] { transform:scale(0) }
+.serving[data-covered=true] .food-photo { transform:scale(1.8) rotate(-12deg) }
 .sift-stage figcaption {
   display:flex; gap:12px; align-items:baseline; margin-top:24px;
-  font-size:20px; font-weight:650; animation:arrive .28s var(--ease);
+  font-size:20px; font-weight:650; animation:label-dish .28s var(--ease);
 }
+@keyframes label-dish { from { transform:translateY(4px) } }
 .sift-stage figcaption div { margin-right:auto }
 .sift-stage small { display:block; font-size:16px; color:var(--muted); font-weight:400 }
 .turns { background:var(--leaf); color:var(--ground); overflow:clip }
@@ -120,25 +131,41 @@
 .sequence > svg { position:absolute; width:min(24vw,320px); opacity:.24; pointer-events:none }
 .sequence > svg * { fill:none; stroke:var(--mint) }
 .sequence > .curry-leaves { left:auto; bottom:auto; right:-14%; top:-8%; transform:rotate(85deg) }
-.sequence > .chilli { top:auto; bottom:0; left:-16%; transform:rotate(-16deg); z-index:auto }
+.sequence > .chilli { top:auto; bottom:-48px; left:-20%; transform:rotate(-16deg); z-index:auto }
 .turns h2 span { color:var(--turmeric) }
-.sequence .genie-reply {
-  display:flex; align-items:center; gap:12px; min-height:3em; text-wrap:pretty;
+.sequence ol {
+  --answer:68px;
+  display:grid; gap:12px; max-width:520px; margin-top:28px;
+  padding-bottom:var(--answer);
 }
+.sequence li { position:relative; display:flex; justify-content:flex-end }
+.sequence li[data-upcoming=true] { transform:translateY(var(--answer)) }
+.sequence li[data-upcoming=true] button { background:rgb(255 253 246 / 6%); border-color:rgb(255 253 246 / 12%) }
+.sequence button {
+  width:auto; max-width:100%; position:relative; border-radius:20px 20px 4px 20px;
+  transform-origin:right center;
+  padding:8px 20px; font:650 clamp(24px,2vw,32px)/1.1 var(--display); font-stretch:85%;
+  min-height:52px; color:var(--ground); white-space:normal;
+  background:rgb(255 253 246 / 12%); border:1px solid rgb(255 253 246 / 16%);
+}
+.sequence button[aria-pressed=true] {
+  background:var(--turmeric); color:var(--ink); border-color:var(--turmeric);
+  animation:message .28s var(--spring);
+}
+@keyframes message { from { transform:translate(8px,4px) scale(.96) } }
+.sequence button:focus-visible { outline-color:var(--turmeric) }
+.sequence .genie-reply {
+  position:absolute; inset:100% 0 auto; height:var(--answer); margin:0;
+  display:flex; align-items:center; gap:12px; text-wrap:pretty; font-weight:550;
+  animation:answer .28s var(--ease) backwards;
+}
+@keyframes answer { from { transform:translateX(-8px) } }
 .genie-reply svg { color:var(--turmeric); flex:none; width:40px; height:40px }
 .genie-reply svg path:last-child { stroke:var(--leaf) }
-.genie-reply span { animation:arrive .28s var(--ease) }
-.sequence button {
-  border-radius:0; border-top:1px solid var(--edge); color:var(--ground);
-  padding-inline:0; font:650 clamp(24px,2.25vw,32px)/1.2 var(--display); font-stretch:85%;
-  min-height:64px; white-space:normal;
-}
-.sequence button svg { transition:transform .28s var(--ease); transform:translateX(-8px); opacity:0; flex:none }
-.sequence button:is(:hover,[aria-pressed=true]) { color:var(--turmeric) }
-.sequence button[aria-pressed=true] svg { opacity:1; transform:none }
-.sequence button:focus-visible { outline-color:var(--turmeric) }
+
+@keyframes reply { from { transform:translateX(-12px); opacity:.5 } }
 .ticket-frame { width:min(100%,480px); justify-self:center; transform:rotate(3deg); box-shadow:var(--float) }
-.ticket { background:var(--ground); color:var(--ink); padding:36px; position:relative }
+.ticket { background:var(--ground) var(--paper); color:var(--ink); padding:36px; position:relative }
 .ticket::before, .ticket::after {
   content:""; position:absolute; left:0; right:0; height:12px; top:-8px;
   background:radial-gradient(circle at 50% 100%,var(--ground) 8px,transparent 8.5px) 0 0/16px 12px;
@@ -152,18 +179,25 @@
 .portions .food-photo { width:88px; border:2px solid var(--ground); transition:transform .28s var(--ease) }
 .portions:has(:nth-child(2)) .food-photo:first-child { transform:translate(-8%,-8%) rotate(-8deg) scale(.84) }
 .portions .food-photo + .food-photo { position:absolute; inset:0; transform:translate(12%,12%) rotate(6deg) scale(.84); animation:second-plate .28s var(--ease) }
-.ticket-item > div:last-child { animation:arrive .28s var(--ease) }
+@keyframes print-item { from { transform:translateY(4px) } }
 @keyframes second-plate { from { transform:translate(24%, -12%) rotate(12deg); opacity:0 } }
 .ticket-item div span { display:block; font-size:14px; color:var(--muted) }
-.ticket-item strong { font-weight:650; font-size:18px }
+.ticket-item strong { display:block; font-weight:650; font-size:18px; animation:print-item .28s var(--ease) }
 .ticket-total { margin-block:16px; border-bottom:1px dashed var(--edge); padding-bottom:20px }
-.ticket-total strong { font-weight:inherit; animation:arrive .28s var(--ease) }
+.ticket-total strong { font-weight:inherit }
+.amount { display:flex; overflow:hidden; height:1em; font-variant-numeric:tabular-nums; letter-spacing:-.025em }
+.amount > span { transition:transform .28s var(--ease) }
+.amount > span[data-double=true] { transform:translateY(-100%) }
+.amount > span > span { display:block; height:1em }
 .ticket p, .ticket [role=status] strong { display:flex; align-items:center; gap:8px; color:var(--leaf); font-size:16px }
 .ticket p { min-height:48px; margin:0 0 12px; max-width:none }
-.ticket p.over { color:var(--chilli) }
-.ticket [role=status] strong { animation:arrive .28s var(--ease) }
-.ticket [role=status] strong.approval { color:var(--chilli); animation:stamp .28s var(--ease) }
-@keyframes stamp { from { transform:scale(1.12) rotate(-4deg); opacity:0 } }
+.ticket p.over { color:var(--chilli); animation:reply .28s var(--ease) }
+
+.ticket [role=status] strong.approval {
+  color:var(--chilli); width:fit-content; animation:stamp .28s var(--spring);
+  transform-origin:left center;
+}
+@keyframes stamp { from { transform:scale(1.04) rotate(-2deg) } }
 .ticket svg, .tools svg { width:20px; height:20px; flex:none }
 
 /* The checks, client setup and entry points remain in the normal flow. */
@@ -172,12 +206,13 @@
 .proof p { margin-bottom:0 }
 .delivery-route { display:block; width:min(100%, 480px); margin-block:20px 0 }
 .delivery-rider { transform:translate(242px,64px) }
+.route-cover { display:none }
 @keyframes ride {
   0% { transform:translate(112px,98px) }
   24% { transform:translate(170px,76px) rotate(-8deg) }
   50% { transform:translate(242px,64px) }
   76% { transform:translate(312px,76px) rotate(8deg) }
-  100% { transform:translate(368px,98px) }
+  100% { transform:translate(352px,96px) }
 }
 .checks details { border-bottom:1px solid var(--line); padding-block:12px }
 .checks summary { list-style:none; display:flex; gap:12px; align-items:center; cursor:pointer; color:var(--leaf); font-weight:650; font-size:20px; min-height:44px }
@@ -216,7 +251,7 @@
   .hero .button.primary { padding:12px 16px; gap:12px }
   .site-nav nav { gap:20px }
   .sift-stage button { font-size:18px; min-height:48px }
-  .sift-stage p, .sequence > div > p, .proof p, .mcp-copy > p { font-size:18px }
+  .sift-stage p, .sequence .genie-reply, .proof p, .mcp-copy > p { font-size:18px }
 }
 @media (max-width:896px) {
   .landing { --strip:56px; --plate:min(80vw,43svh,464px) }
@@ -242,8 +277,8 @@
   .start > div { width:100% }
   .sift-stage figcaption { font-size:18px }
   .sift-stage button { padding:4px 8px; gap:8px; font-size:16px }
-  .sequence button { min-height:56px }
-  .ticket-frame { transform:rotate(1deg) }
+  .sequence button { min-height:48px; padding:8px 16px }
+  .ticket-frame { transform:rotate(-1.5deg) }
   .ticket-item { margin-block:16px; padding-block:16px }
   .ticket p { font-size:14px }
   .site-foot { padding-block:32px }
@@ -263,7 +298,7 @@
   .hero .button.primary svg { width:18px }
   .sift-stage, .sequence, .proof, .mcp { grid-template-columns:minmax(0,1fr); gap:32px; padding-block:64px; align-content:center }
   .landing h2 { font-size:clamp(40px,11.5vw,60px) }
-  .sift-stage p, .sequence > div > p, .proof p, .mcp-copy > p { font-size:16px; margin-block:12px 16px }
+  .sift-stage p, .proof p, .mcp-copy > p { font-size:16px; margin-block:12px 16px }
   .sift-stage { gap:16px }
   .sift-stage figure { width:100%; max-width:440px }
   .turntable { width:min(68vw,29svh); margin-inline:auto }
@@ -271,10 +306,11 @@
   .sift-stage small { font-size:14px }
   .sift-stage button { min-height:44px }
   .sift-stage button strong { font-size:24px }
-  .sequence button { min-height:44px; font-size:24px; gap:8px }
-  .sequence button svg { width:20px }
+  .sequence ol { --answer:52px; margin-top:20px }
+  .sequence button { min-height:44px; font-size:24px; padding:4px 16px }
   .ticket-frame { transform:none }
   .sequence .genie-reply { gap:8px; font-size:16px }
+  .sequence { gap:28px }
   .genie-reply svg { width:32px; height:32px }
   .sequence > svg { display:none }
   .ticket { padding:16px }
@@ -303,60 +339,107 @@
   .sift h2, .turns h2 { font-size:40px }
   .turntable { width:26svh }
   .sequence { gap:20px }
-  .sequence .genie-reply { margin-block:8px }
-  .ticket { padding:12px 16px }
+  .turns h2 { font-size:32px }
+  .sequence ol { --answer:48px; margin-top:12px }
+  .sequence .genie-reply { padding-top:4px }
+  .ticket { padding:8px 16px }
+  .ticket h3, .ticket-total { font-size:28px }
+  .ticket p { margin-bottom:0 }
   .ticket-item { margin-block:8px; padding-block:8px }
   .ticket-item .food-photo { width:48px }
-  .ticket-total { margin-block:8px; padding-bottom:8px }
+  .ticket-total { margin-block:4px; padding-bottom:8px }
 }
 
 /* No captured wheel or touch events. The page itself is the timeline. */
 @media (min-width:768px) and (min-height:700px) and (prefers-reduced-motion:no-preference),
        (min-width:360px) and (max-width:767px) and (min-height:664px) and (prefers-reduced-motion:no-preference) {
-  .sift { height:260svh; view-timeline:--menu block }
-  .turns { height:220svh; view-timeline:--order block }
+  .sift { height:236svh; view-timeline:--menu block }
+  .turns { height:208svh; view-timeline:--order block }
   .sift-stage, .sequence { position:sticky; top:0; height:100svh; padding-block:20px }
-  .milestones { display:grid; position:absolute; grid-auto-rows:1fr; inset:50svh 0; pointer-events:none }
+  .milestones { display:grid; position:absolute; inset:50svh 0; pointer-events:none }
+  .sift .milestones { grid-template-rows:.6fr repeat(3, 1fr) .6fr }
+  .turns .milestones { grid-template-rows:.6fr 1fr 1fr .6fr }
 }
 @keyframes serve {
   0% { transform:rotate(0) }
-  65% { transform:translateY(-4%) rotate(100deg) scale(.83) }
-  100% { transform:translateY(-8%) rotate(178deg) scale(.52) }
+  65% { transform:translateY(-4%) rotate(70deg) scale(.82) }
+  100% { transform:translateY(-8%) rotate(114deg) scale(.65) }
 }
 @keyframes fold-away {
   from { transform:perspective(1400px) translateY(0) rotateY(0) }
-  to { transform:perspective(1400px) translateY(calc(20svh - 40px)) rotateY(90deg) }
+  to { transform:perspective(1400px) translateY(calc(26svh - 12px)) rotateY(90deg) }
 }
 @keyframes unfold {
   from { transform:perspective(1400px) rotateY(-90deg) }
   to { transform:perspective(1400px) rotateY(0) }
 }
 @keyframes trace-menu { from { transform:rotate(-85deg) } to { transform:rotate(255deg) } }
-@keyframes settle { from { transform:rotate(-4deg) } to { transform:rotate(3deg) } }
-@keyframes clear-table { 0% { opacity:1 } 100% { opacity:0 } }
-@keyframes arrive-at-table { from { transform:translateY(48px); opacity:0 } }
+@keyframes settle { from { transform:rotate(-2.5deg) } to { transform:rotate(-1.5deg) } }
+@keyframes lift-type { from { transform:translateY(.16em); opacity:.3 } }
+@keyframes set-plate { from { scale:.93; rotate:-8deg } }
+@keyframes spread-cloth { to { translate:0 9% } }
+@keyframes clear-table { to { translate:var(--drift); opacity:0 } }
+@keyframes draw { from { transform:scaleX(0) } }
+@keyframes unfurl { from { scale:.65; opacity:0 } }
+@keyframes sketch { from { transform:scale(0) } }
+@keyframes draw-route { from { transform:translateX(0) } to { transform:translateX(340px) } }
+@keyframes lift-chat { from { transform:translateY(24px) } }
+@keyframes zoom-tiffin { from { scale:1.045 } }
+@keyframes offer-plate { from { transform:rotate(-66deg) scale(.72) } }
+@keyframes arrive-at-table { from { transform:translateY(24px) } }
 @keyframes pass-order { to { transform:translateX(-32%) } }
-@keyframes print-ticket { from { transform:translateY(25%) rotate(-12deg); opacity:0 } }
+@keyframes print-ticket { from { transform:translateY(12%) rotate(-6deg) } }
 @media (prefers-reduced-motion:no-preference) {
-  .cover-copy { animation:arrive .48s var(--ease) }
+  .hero h1 > span { animation:lift-type .48s var(--ease) backwards }
+  .hero h1 > span:last-child { animation-delay:80ms }
+  .hero h1 svg, .sift h2 svg { transform-origin:left }
+  .hero h1 svg { animation:draw .48s var(--ease) .28s backwards }
+  .platter img { animation:set-plate .48s var(--ease) }
+  .flourish path { transform-box:fill-box; transform-origin:bottom; animation:sketch .28s var(--spring) .28s backwards }
+  .flourish path:nth-child(2) { animation-delay:.36s }
+  .flourish path:last-child { animation-delay:.44s }
+  .landing :is(button,.button), .order-strip svg { transition:transform .28s var(--spring) }
+  .landing :is(button,.button):active:not(:disabled) { transform:scale(.97); transition:transform .16s var(--ease) }
+  @media (hover:hover) {
+    .order-strip span:hover svg { transform:rotate(-12deg) scale(1.09) }
+    .landing .sequence button:hover { transform:scale(1.02) }
+    .landing .personas button:hover { transform:translateX(-4px) }
+    .landing .sift-stage button:hover { transform:translateX(4px) }
+  }
   @supports (animation-timeline:view()) {
-    .delivery-rider { animation:ride linear both; animation-timeline:view(); animation-range:cover 10% cover 88% }
+    .delivery-route { view-timeline:--route block }
+    .route-cover, .delivery-rider { animation:ride linear both; animation-timeline:--route; animation-range:cover 4% cover 47% }
+    .route-cover { display:block; animation-name:draw-route; animation-range:cover 0% cover 44% }
+    .cloth { animation:spread-cloth linear both; animation-timeline:scroll(root); animation-range:0 92svh }
+    .platter .curry-leaves { --drift:-20% -24% }
+    .platter .chilli { --drift:18% 28% }
+    .platter .flourish { --drift:20% -16% }
     .order-strip div { animation:pass-order linear both; animation-timeline:scroll(root); animation-range:0 104svh }
-    .platter img { animation:serve linear both; animation-timeline:scroll(root); animation-range:0 100svh }
+    .platter img {
+      animation:set-plate .48s var(--ease), serve linear both;
+      animation-timeline:auto, scroll(root); animation-range:normal, 0 90svh;
+    }
     .platter svg { animation:clear-table linear both; animation-timeline:scroll(root); animation-range:0 44svh }
+    .sift h2 svg { animation:draw linear both; animation-timeline:view(); animation-range:cover 0% cover 20% }
+    .sequence > svg { animation:unfurl linear both; animation-timeline:--order; animation-range:entry 28% entry 96% }
+    .sequence ol { animation:lift-chat linear both; animation-timeline:view(); animation-range:entry 0% entry 92% }
+    .start img { animation:zoom-tiffin linear both; animation-timeline:view(); animation-range:entry 0% entry 100% }
     .dial { animation:trace-menu linear both; animation-timeline:--menu; animation-range:contain }
-    .ticket-frame { animation:print-ticket linear both; animation-timeline:view(); animation-range:entry 0% entry 95% }
+    .ticket-frame { animation:print-ticket linear both; animation-timeline:view(); animation-range:entry 0% entry 86% }
     .proof > div, .tools > div, .mcp-copy, .start > div {
-      animation:arrive-at-table linear both; animation-timeline:view(); animation-range:entry 0% entry 90%;
+      animation:arrive-at-table linear both; animation-timeline:view(); animation-range:entry 0% entry 60%;
+    }
+    @media (max-width:896px) {
+      .turntable { animation:offer-plate linear both; animation-timeline:view(); animation-range:entry 0% entry 100% }
     }
     @media (min-width:897px) and (min-height:700px) {
       .platter-track { height:200svh }
       .platter-pin { position:sticky; top:0; height:100svh }
-      .platter { animation:fold-away linear both; animation-timeline:scroll(root); animation-range:56svh 80svh }
+      .platter { animation:fold-away ease-in both; animation-timeline:scroll(root); animation-range:65svh 74svh }
       .serving { backface-visibility:hidden }
       .ticket { box-shadow:var(--float); animation:settle linear both; animation-timeline:--order; animation-range:contain }
       .ticket-frame { transform:rotate(0deg); box-shadow:none }
-      .turntable { animation:unfold linear both; animation-timeline:scroll(root); animation-range:80svh 100svh }
+      .turntable { animation:unfold ease-out both; animation-timeline:scroll(root); animation-range:74svh 86svh }
     }
   }
 }

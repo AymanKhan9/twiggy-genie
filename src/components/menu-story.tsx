@@ -76,7 +76,18 @@ export function MenuStory({ counts, examples }: { counts: number[]; examples: Ex
     void reveal();
     return () => { current = false; };
   }, [root, step]);
-  const dish = examples[served]!;
+  // Let the incoming dish cover the centre before changing its printed label.
+  // Cancel the pending label when the reader reverses or skips a step.
+  const [caption, setCaption] = useState(0);
+  useEffect(() => {
+    if (matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      setCaption(served);
+      return;
+    }
+    const timer = window.setTimeout(() => setCaption(served), 80);
+    return () => window.clearTimeout(timer);
+  }, [served]);
+  const dish = examples[caption]!;
   return <section className="sift" id="rules" ref={root} aria-label="How Genie narrows a menu">
     {markers}
     <div className="sift-stage">

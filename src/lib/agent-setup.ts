@@ -33,12 +33,9 @@ export function agentSetup(agent: Agent, url: string, token: string): Setup {
       );
     case "Codex":
       return {
-        instructions: "Open your personal Codex config. Add this section at the end or update the existing Twiggy section.",
-        snippets: [{
-          label: "~/.codex/config.toml",
-          text: `[mcp_servers.twiggy]\nurl = "${url}"\nhttp_headers = { Authorization = "${bearer}" }`,
-        }],
-        check: "Start a new Codex session. Run /mcp in the CLI or check MCP settings in the app.",
+        instructions: "Run this once in a terminal on the computer where you use Codex. Sign in to Twiggy in the browser and approve access.",
+        snippets: [{ label: "Terminal", text: `codex mcp add twiggy --url ${url}` }],
+        check: "Start a new Codex session and check /mcp. If the browser didn’t open, run codex mcp login twiggy.",
       };
     case "Pi":
       return cli(

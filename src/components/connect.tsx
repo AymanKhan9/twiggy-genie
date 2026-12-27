@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { agents, agentSetup, type Agent } from "@/lib/agent-setup";
 import { api, messageOf } from "./api";
 import type { Choice } from "@/lib/model-key";
@@ -30,8 +30,8 @@ function Snippet({ label, text }: { label: string; text: string }) {
   );
 }
 
-function Steps({ app, token }: { app: Agent; token: string }) {
-  const setup = agentSetup(app, location.origin + "/mcp", token);
+export function Steps({ app, token, url }: { app: Agent; token: string; url?: string }) {
+  const setup = agentSetup(app, url ?? location.origin + "/mcp", token);
   return (
     <div className="agent-steps">
       <h3>{app} setup</h3>
@@ -47,8 +47,58 @@ function Steps({ app, token }: { app: Agent; token: string }) {
   );
 }
 
-function Assistant() {
-  const [app, setApp] = useState<Agent>("Any MCP client");
+type Link = { id: string; createdAt: string; canOrder: boolean };
+
+export function CodexLinks() {
+  const [links, setLinks] = useState<Link[]>([]);
+  const [allowed, setAllowed] = useState<boolean>();
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
+  useEffect(() => {
+    const load = async () => {
+      try {
+        const data = await api<{ links: Link[]; allowed: boolean }>("/api/agent-links");
+        setLinks(data.links);
+        setAllowed(data.allowed);
+        setError("");
+      } catch (e) { setError(messageOf(e)); }
+    };
+    void load();
+    window.addEventListener("focus", load);
+    return () => window.removeEventListener("focus", load);
+  }, []);
+  const disconnect = async (id: string) => {
+    setBusy(true);
+    try {
+      await api("/api/agent-links", "DELETE", { id });
+      setLinks((current) => current.filter((item) => item.id !== id));
+      setError("");
+    } catch (e) { setError(messageOf(e)); }
+    finally { setBusy(false); }
+  };
+  if (allowed === undefined) return <p role="status">{error || "Checking Codex connections…"}</p>;
+  return <>
+    {error && <p className="problem" role="alert">{error}</p>}
+    {allowed === false ? <p>Sign in with a personal account to keep Codex connected.</p> : <>
+      {links.map((link) => (
+        <div className="agent-link" key={link.id}>
+          <div><strong>Codex connected · {link.canOrder ? "Browsing and orders" : "Browsing only"}</strong>
+            <small>Linked {new Date(link.createdAt).toLocaleString()}</small></div>
+          <button type="button" disabled={busy} onClick={() => disconnect(link.id)}>Disconnect</button>
+        </div>
+      ))}
+      {links.length ? (
+        <details><summary>Connect another computer</summary><Steps app="Codex" token="" /></details>
+      ) : <>
+        <p>Connect once and choose what Codex can do. Access renews until you disconnect here.</p>
+        <Steps app="Codex" token="" />
+      </>}
+    </>}
+  </>;
+}
+
+function Assistant({ active }: { active: boolean }) {
+  const [app, setApp] = useState<Agent>("Codex");
   const [token, setToken] = useState("");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
@@ -66,7 +116,6 @@ function Assistant() {
   return (
     <section className="connect">
       <h2>Connect your agent to Twiggy</h2>
-      <p>Pick your app to get its MCP setup. You can switch apps without creating another token.</p>
       <fieldset>
         <legend>Which app do you use?</legend>
         <div className="choices agent-choices">
@@ -83,14 +132,16 @@ function Assistant() {
           {error}
         </p>
       )}
-      <p>This 30-day token lets your agent place and cancel orders. Copy it before closing and keep it out of shared files.</p>
-      {token ? (
-        <Steps key={app} app={app} token={token} />
-      ) : (
-        <button type="button" className="primary" disabled={busy} onClick={create}>
-          {busy ? "Creating token…" : "Create MCP token"}
-        </button>
-      )}
+      {app === "Codex" ? active && <CodexLinks /> : <>
+        <p>This 30-day token lets your agent place and cancel orders. Copy it before closing and keep it out of shared files.</p>
+        {token ? (
+          <Steps key={app} app={app} token={token} />
+        ) : (
+          <button type="button" className="primary" disabled={busy} onClick={create}>
+            {busy ? "Creating token…" : "Create MCP token"}
+          </button>
+        )}
+      </>}
     </section>
   );
 }
@@ -103,7 +154,7 @@ export function Connect({ accounts, initial }: { accounts: Accounts; initial?: C
         <button type="button" aria-pressed={mode === "key"} onClick={() => setMode("key")}>Providers</button>
         <button type="button" aria-pressed={mode === "mcp"} onClick={() => setMode("mcp")}>MCP agents</button>
       </div>
-      <div hidden={mode !== "mcp"}><Assistant /></div>
+      <div hidden={mode !== "mcp"}><Assistant active={mode === "mcp"} /></div>
       <div hidden={mode !== "key"}><ModelKey accounts={accounts} initial={initial} /></div>
     </div>
   );

@@ -6,7 +6,7 @@ const token = "twg_test-only_ABC";
 const bearer = `Bearer ${token}`;
 const snippets = (agent: Agent) => agentSetup(agent, url, token).snippets;
 
-test.each(agents)("%s uses the selected host and personal token", (agent) => {
+test.each(agents.filter((app) => app !== "Codex"))("%s uses the selected host and personal token", (agent) => {
   const steps = snippets(agent);
   const text = steps.map((step) => step.text).join("\n");
   expect(text).toContain(url);
@@ -25,11 +25,8 @@ test("CLI commands match each client's header syntax and avoid project files", (
   expect(snippets("Pi")[0]?.text).toBe(`pi mcp add twiggy --url ${url} --header "Authorization=${bearer}" --exposure direct`);
 });
 
-test("Codex uses the user config and an HTTP header", () => {
-  expect(snippets("Codex")).toEqual([{
-    label: "~/.codex/config.toml",
-    text: `[mcp_servers.twiggy]\nurl = "${url}"\nhttp_headers = { Authorization = "${bearer}" }`,
-  }]);
+test("Codex uses browser authorization without exposing a token", () => {
+  expect(snippets("Codex")).toEqual([{ label: "Terminal", text: `codex mcp add twiggy --url ${url}` }]);
 });
 
 test("OpenClaw references the private token without embedding it in shared configuration", () => {

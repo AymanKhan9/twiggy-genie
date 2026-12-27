@@ -22,18 +22,26 @@ Good things to say: "masala dosa under 300", then "make it two", then "yes". As 
 
 ## Connect your own assistant
 
-At the end of sign-up or in **Connect your AI**, choose **MCP agents**. Pick your app and select **Create MCP token**. Switch apps to see different instructions for the same token.
+At the end of sign-up or in **Connect your AI**, choose **MCP agents**. For Codex, open [Codex connections](https://twiggy-genie-nu-ten.vercel.app/codex) or select **Codex**. Run the command once in a terminal on the same computer as your browser.
+
+```sh
+codex mcp add twiggy --url https://twiggy-genie-nu-ten.vercel.app/mcp
+```
+
+Approve the connection in Twiggy. Browsing gives Codex restaurant search and menus. Choose **Also allow ordering** for all eight tools. The credentials renew automatically. Use **Disconnect** on the website to revoke access or `codex mcp remove twiggy` to remove the local entry. Existing manual installs should remove the old entry before adding it again.
+
+For other clients, select **Create MCP token**. Switch apps to see different instructions for the same token.
 
 | Agent | Setup |
 |---|---|
 | Gemini CLI | Run the user-level command and open Gemini in a trusted folder. Check `/mcp`. |
-| Codex | Add the Twiggy section to `~/.codex/config.toml`. Start a new session and check `/mcp`. |
+| Codex | Approve in your browser, then check `/mcp` in a fresh session. To reconnect, run `codex mcp login twiggy`. |
 | Pi | Use the built-in `pi mcp add` command and check `pi mcp list`. |
 | OpenClaw | Put the token in the Gateway host’s private `.env`, merge the server into `mcp.servers` and run `openclaw mcp doctor twiggy --probe`. |
 | Claude Code, Claude Desktop, Cursor | Use the command, desktop bridge or Cursor install link. |
 | OpenCode, Copilot CLI, VS Code (Copilot), Antigravity, Cline, Kiro, Qwen Code, Windsurf, Zed | Merge the generated Twiggy entry into your personal settings. Keep it out of version control. |
 
-For another client, choose **Any MCP client** and copy the Streamable HTTP URL and either the Authorization value or the bare token. Clients that require OAuth alone cannot connect.
+For another client, choose **Any MCP client** and copy the Streamable HTTP URL and either the Authorization value or the bare token. Browser authorization currently supports Codex CLI on the same computer.
 
 This token lets an agent search, change your cart, place and cancel orders as you for 30 days. Only give it to an agent you trust. Copy it before you close the setup. Your agent uses its own model and needs no model API key from Twiggy.
 

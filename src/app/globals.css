@@ -2057,3 +2057,56 @@ dialog > .problem {
     white-space: normal;
   }
 }
+
+.agent-consent {
+  display: grid;
+  gap: 1.25rem;
+  max-width: 32rem;
+  margin: auto;
+  padding: clamp(2rem, 9vh, 6rem) 1.25rem;
+  overflow-wrap: anywhere;
+}
+
+.agent-consent h1 {
+  font: 650 2.5rem/1 var(--font-anek), sans-serif;
+}
+
+.agent-consent .saved,
+.agent-link {
+  display: flex;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.order-access, .agent-link {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--panel);
+  padding: 1rem;
+}
+
+.order-access {
+  display: flex;
+  align-items: start;
+  gap: 0.75rem;
+  cursor: pointer;
+}
+
+.order-access input {
+  flex: 0 0 1.125rem;
+  height: 1.125rem;
+  margin: 0.2rem 0 0;
+  accent-color: var(--leaf);
+}
+
+.agent-link small {
+  display: block;
+  color: var(--muted);
+}
+
+.connect summary {
+  cursor: pointer;
+  margin-bottom: 0.75rem;
+}

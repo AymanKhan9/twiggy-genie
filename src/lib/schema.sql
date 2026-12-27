@@ -79,3 +79,17 @@ create table if not exists model_connections (
   encrypted_key text not null,
   primary key (user_id, provider)
 );
+
+create table if not exists agent_links (
+  id uuid primary key default gen_random_uuid(),
+  user_id text not null references profiles on delete cascade,
+  client_hash text not null,
+  can_order boolean not null,
+  created_at timestamptz not null default now(),
+  code_hash text unique,
+  challenge text,
+  access_hash text unique,
+  access_expires timestamptz,
+  refresh_hash text unique
+);
+create index if not exists agent_links_user on agent_links (user_id);

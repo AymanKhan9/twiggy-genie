@@ -5,6 +5,7 @@ One Next.js app on Vercel, one Postgres database on Neon. The REST API, the MCP 
 ```mermaid
 flowchart LR
   person([Person in a browser]) --> web[Genie web app]
+  codex([Codex CLI]) -->|OAuth with PKCE| mcp
   other([Claude, Cursor, any MCP client]) -->|bearer token| mcp
   web -->|session cookie| rest[REST API]
   web -->|chat stream| agent[Agent loop]
@@ -68,6 +69,7 @@ Some restaurant descriptions in the dataset contain text aimed at AI assistants.
 erDiagram
   user ||--o{ model_connections : links
   user ||--|| profiles : has
+  profiles ||--o{ agent_links : authorizes
   profiles ||--o{ mcp_tokens : issues
   profiles ||--|| carts : owns
   carts ||--o{ cart_items : holds
@@ -78,6 +80,7 @@ erDiagram
 ```
 
 - Every cart, confirmation, order and chat row has a `user_id`, and every query filters on it. Asking for another user's order gives the same "not found" as an order that does not exist.
+- Codex registers a loopback callback and requests browser approval with PKCE. A single-use code expires in five minutes. The CLI holds a renewable credential and a one-hour access token. Each refresh atomically replaces both credentials. Postgres holds hashes only. Deleting a grant invalidates both immediately. These credentials work only at the MCP endpoint, with two browsing tools by default or all eight after explicit ordering consent. Local app names are self-reported.
 - MCP tokens and confirmation ids are stored as SHA-256 hashes. Confirmation ids are removed from a chat before it is saved, so an old chat cannot place an order.
 - `orders.items` is a JSON copy, so a past order keeps its prices.
 - Web logins use Better Auth, with its own tables. Eval users have a profile and a token but no login.

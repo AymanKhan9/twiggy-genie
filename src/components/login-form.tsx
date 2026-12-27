@@ -3,7 +3,7 @@
 import { useState, type FormEvent } from "react";
 import { api, messageOf } from "./api";
 
-export function LoginForm() {
+export function LoginForm({ resumeLink = false }: { resumeLink?: boolean }) {
   const [joining, setJoining] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -15,6 +15,7 @@ export function LoginForm() {
     setError("");
     try {
       await api(joining ? "/api/auth/sign-up/email" : "/api/auth/sign-in/email", "POST", fields);
+      if (resumeLink) return location.reload();
       location.assign(joining ? "/welcome" : "/");
     } catch (reason) {
       setError(messageOf(reason));

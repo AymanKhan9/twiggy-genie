@@ -4,7 +4,7 @@ import { useState } from "react";
 import { agents, agentSetup, type Agent } from "@/lib/agent-setup";
 
 export function AgentExample() {
-  const [app, setApp] = useState<Agent>("Gemini CLI");
+  const [app, setApp] = useState<Agent>("Codex");
   const setup = agentSetup(app, "https://twiggy-genie-nu-ten.vercel.app/mcp", "YOUR_TOKEN");
   return (
     <div className="agent-example">
@@ -20,6 +20,7 @@ export function AgentExample() {
           <pre>{text}</pre>
         </div>
       ))}
+      {app === "Codex" && <a href="/codex">Set up Codex →</a>}
     </div>
   );
 }

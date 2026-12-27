@@ -135,7 +135,7 @@
 .sequence > svg { position:absolute; width:min(24vw,320px); opacity:.24; pointer-events:none }
 .sequence > svg * { fill:none; stroke:var(--mint) }
 .sequence > .curry-leaves { left:auto; bottom:auto; right:-14%; top:-8%; transform:rotate(85deg) }
-.sequence > .chilli { top:auto; bottom:8px; left:-4%; width:min(16vw,208px); transform:rotate(8deg); z-index:auto }
+.sequence > .chilli { top:auto; bottom:0; left:-4%; width:min(16vw,clamp(80px,64svh - 368px,208px)); transform:rotate(8deg); z-index:auto }
 .turns h2 span { color:var(--turmeric) }
 .sequence ol {
   --answer:68px;
@@ -265,6 +265,9 @@
 .site-foot .wordmark { color:var(--ink) }
 .site-foot .wordmark svg path:last-child { stroke:var(--ground) }
 
+@media (max-width:1151px) {
+  .sequence li p { font-size:18px }
+}
 @media (max-width:1050px) {
   .tools { padding:20px }
   .tools strong { font-size:16px }
@@ -276,7 +279,7 @@
   .hero .button.primary { padding:12px 16px; gap:12px }
   .site-nav nav { gap:20px }
   .sift-stage button { font-size:18px; min-height:48px }
-  .sift-stage p, .sequence li p, .proof p, .mcp-copy > p { font-size:18px }
+  .sift-stage p, .proof p, .mcp-copy > p { font-size:18px }
 }
 @media (max-width:896px) {
   .landing { --strip:56px; --plate:min(80vw,43svh,464px) }
@@ -387,6 +390,10 @@
   .sequence li p { padding-top:0 }
   .sequence li p svg { width:24px; height:24px }
   .sequence .past-reply { display:flex }
+}
+
+@media (min-width:360px) and (max-width:767px) and (min-height:840px) and (max-height:899px) {
+  .turns h2 { font-size:clamp(40px,11.5vw,48px) }
 }
 
 /* No captured wheel or touch events. The page itself is the timeline. */

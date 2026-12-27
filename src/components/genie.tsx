@@ -6,7 +6,7 @@ import { ArrowUpIcon, ArrowRightIcon, WarningCircleIcon, MapPinIcon, SlidersHori
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import type { ChatSummary } from "@/lib/chats";
 import type { Profile } from "@/lib/profile";
-import { api, messageOf, type Cart, type Order } from "./api";
+import { allergenName, api, messageOf, type Cart, type Order } from "./api";
 import { FoodPhoto } from "./food-photo";
 import { Bill, readableDiet } from "./bill";
 import { Connect } from "./connect";
@@ -111,6 +111,9 @@ export function Genie({ profile, options, initialCart, initialChats, initialChat
     part.type === "dynamic-tool" && ["place_order", "track_order", "cancel_order"].includes(part.toolName)
     && part.state === "output-available" && (part.output as any)?.structuredContent?.order_id));
   const last = messages.at(-1);
+  const findingDishes = status === "streaming" && last?.role === "assistant" && last.parts.some(part =>
+    part.type === "dynamic-tool" && ["search_restaurants", "get_menu"].includes(part.toolName)
+    && (part.state === "input-streaming" || part.state === "input-available"));
   const failedText = error && last?.role === "user" ? last.parts.find(part => part.type === "text")?.text : undefined;
   const refreshCart = useCallback(() => api<Cart>("/api/cart").then(setCart, () => {}), []);
 
@@ -200,7 +203,10 @@ export function Genie({ profile, options, initialCart, initialChats, initialChat
     }
   };
 
-  const orderPlaced = (order: Order) => {
+  // The order API omits diet information. Keep the exact approved cart for this receipt.
+  const [receipt, setReceipt] = useState<{ id: string; items: Cart["items"] }>();
+  const orderPlaced = (order: Order, items: Cart["items"]) => {
+    setReceipt({ id: order.order_id, items });
     unsaved.current = true;
     setMessages((current) => [...current, orderMessage(order)]);
     refreshCart();
@@ -214,7 +220,7 @@ export function Genie({ profile, options, initialCart, initialChats, initialChat
 
   const miniRules = (
     <button className="mini-rules" onClick={() => setOpen("profile")} aria-label="Edit diet, allergies and budget">
-      {[readableDiet(profile), ...profile.allergens.map(a => "No " + a.replaceAll("_", " ")), "₹" + profile.budget + " budget"].join(" · ")}
+      {[readableDiet(profile), ...profile.allergens.map(a => "No " + allergenName(a)), "₹" + profile.budget + " budget"].join(" · ")}
       <SlidersHorizontalIcon size={18} />
     </button>
   );
@@ -249,21 +255,25 @@ export function Genie({ profile, options, initialCart, initialChats, initialChat
             <NotePencilIcon size={22} />
           </button>
         </header>
+        {miniRules}
         <div className="log" ref={log} aria-live="polite">
           {messages.length === 0 && (
             <div className="hello">
-              <div className="place"><MapPinIcon size={20} />{profile.area}, {profile.city}</div>
-              <h1>What are you craving, <span>{profile.name}?</span></h1>
-              <p>Tell Genie in English or Hinglish. You’ll see the bill before you order.</p>
-              {miniRules}
-              <div className="daily">
+              <div className="greeting">
+                <div>
+                  <div className="place"><MapPinIcon size={20} />{profile.area}, {profile.city}</div>
+                  <h1>What are you craving, <span>{profile.name}?</span></h1>
+                </div>
                 <div className="daily-plate" aria-hidden />
+              </div>
+              <p>Tell Genie in English or Hinglish. You’ll see the bill before you order.</p>
+              <div className="daily">
                 <ul>
                   {suggestions.map((text) => (
                     <li key={text}>
                       <button disabled={!accounts.ready} onClick={() => say(text)}>
                         <FoodPhoto name={suggestionDish(text)} />
-                        <span>{text.startsWith("Order 10") && <small>Try the budget check</small>}{text}</span><ArrowRightIcon size={20} />
+                        <span>{text.startsWith("Order 10") && <small>Try the budget check</small>}{text.replace(/under ₹/gi, match => match.replace(" ", "\u00a0"))}</span><ArrowRightIcon size={20} />
                       </button>
                     </li>
                   ))}
@@ -277,9 +287,10 @@ export function Genie({ profile, options, initialCart, initialChats, initialChat
               message={message}
               unanswered={messages[index + 1]?.role === "user"}
               current={index === messages.length - 1 && !busy}
+              findingDishes={index === messages.length - 1 && findingDishes}
               cart={cart}
               allergies={profile.allergens}
-              rules={miniRules}
+              receipt={receipt}
               onTrack={index === latestOrderIndex ? setTracked : undefined}
               pastOffers={index < latestOrderIndex}
               changing={changing}
@@ -287,7 +298,12 @@ export function Genie({ profile, options, initialCart, initialChats, initialChat
               onAdd={(dish_id) => changeCart({ dish_id })}
             />
           ))}
-          {status === "submitted" && <p className="working" role="status">{accounts.choice.native || accounts.choice.harness ? "Running " + accounts.choice.name + "…" : "Genie is thinking…"}<span aria-hidden /></p>}
+          {status === "submitted" && (
+            <p className="working" role="status">
+              {accounts.choice.native || accounts.choice.harness ? "Running " + accounts.choice.name + "…" : "Genie is thinking…"}
+              <span className="text-placeholder" aria-hidden />
+            </p>
+          )}
           {(error || problem) && (
             <p className="problem" role="alert">
               <span><WarningCircleIcon size={20} />{problem || chatProblem(error!)}</span>
@@ -313,7 +329,7 @@ export function Genie({ profile, options, initialCart, initialChats, initialChat
               value={draft}
               onChange={(event) => setDraft(event.target.value)}
               aria-label="Message Genie"
-              placeholder={cart.items.length ? "Change your order…" : tracked ? "Ask about your order…" : messages.length ? "What else would you like?" : "Kuch spicy under ₹300"}
+              placeholder={cart.items.length ? "Change your order…" : tracked ? "Ask about your order…" : messages.length ? "What else?" : "Kuch spicy under ₹300"}
               maxLength={1000}
             />
             <ModelPicker accounts={accounts} busy={busy} manage={manage} />
@@ -335,6 +351,7 @@ export function Genie({ profile, options, initialCart, initialChats, initialChat
         refreshCart={refreshCart}
         profile={profile}
         tracked={tracked}
+        receiptItems={receipt && receipt.id === tracked?.order_id ? receipt.items : undefined}
         changing={changing}
         cart={cart}
         onChange={changeCart}

@@ -1,8 +1,8 @@
 "use client";
 
-import { MinusIcon, PlusIcon, BasketIcon, LockKeyIcon, CaretUpIcon, ReceiptIcon, MapPinIcon } from "@phosphor-icons/react/ssr";
-import { useEffect, useState } from "react";
-import { api, ApiError, messageOf, type Cart, type Order, type Preview } from "./api";
+import { MinusIcon, PlusIcon, BasketIcon, LockKeyIcon, WarningCircleIcon, CaretUpIcon, ReceiptIcon, MapPinIcon } from "@phosphor-icons/react/ssr";
+import { useEffect, useRef, useState } from "react";
+import { allergenName, api, ApiError, messageOf, type Cart, type Order, type Preview } from "./api";
 import { useDrawer } from "./use-drawer";
 import { AllergyNote } from "./allergy-note";
 import { FoodPhoto } from "./food-photo";
@@ -18,12 +18,33 @@ type Props = {
   changing: boolean;
   profile: Profile;
   tracked?: Order;
+  receiptItems?: Cart["items"];
   cart: Cart;
   onChange: (change: { dish_id: string; quantity: number; action: "set" | "remove" }) => void;
-  onPlaced: (order: Order) => void;
+  onPlaced: (order: Order, items: Cart["items"]) => void;
 };
 
-export function Bill({ onEditRules, refreshCart, profile, tracked, changing, cart, onChange, onPlaced }: Props) {
+function BillItem({ item, dish, avoid, children }: {
+  item: Order["items"][number];
+  dish?: Cart["items"][number];
+  avoid: string[];
+  children?: React.ReactNode;
+}) {
+  return (
+    <li>
+      <FoodPhoto name={item.name} />
+      <span className="name">
+        {dish && <DishMark type={dish.veg_type} />}
+        <span>{!children && item.quantity + " × "}{item.name}</span>
+        {dish && <AllergyNote avoid={avoid} listed={dish.allergens} />}
+      </span>
+      {children}
+      <span className="price">₹{item.line_total}</span>
+    </li>
+  );
+}
+
+export function Bill({ onEditRules, refreshCart, profile, tracked, receiptItems, changing, cart, onChange, onPlaced }: Props) {
   const [expanded, setExpanded] = useState(false);
   const [confirming, setConfirming] = useState<{ id: string; address: string; again?: boolean }>();
   const [busy, setBusy] = useState(false);
@@ -31,8 +52,25 @@ export function Bill({ onEditRules, refreshCart, profile, tracked, changing, car
   const count = cart.items.reduce((sum, item) => sum + item.quantity, 0);
   const contents = JSON.stringify(cart.items);
   const drawer = useDrawer(expanded, 56, () => setExpanded(false));
-  const title = confirming ? (confirming.again ? "Confirm once more" : "Confirm your order") : "Your cart";
-  const icon = confirming ? <LockKeyIcon size={24} /> : <BasketIcon size={24} />;
+  const again = confirming?.again;
+  const excess = cart.total - cart.budget;
+  const title = again ? (excess > 0 ? `₹${excess} over budget` : "Confirm once more")
+    : confirming ? "Confirm your order" : "Your cart";
+  const Icon = again ? WarningCircleIcon : confirming ? LockKeyIcon : BasketIcon;
+  const warning = useRef<HTMLParagraphElement>(null);
+  const approvalStarted = useRef(0);
+  const action = cart.needs_second_confirmation ? "Continue with" : "Place order for";
+  const warningReasons = cart.second_confirmation_reasons.map(reason => {
+    if (!reason.startsWith("Total is above the ₹") || excess <= 0) return reason;
+    return again ? `Your budget is ₹${cart.budget}.` : `₹${excess} over your ₹${cart.budget} budget.`;
+  });
+  const nextStep = again ? "Confirm again to place this order."
+    : confirming ? "You’ll confirm once more." : "You’ll need to confirm twice.";
+
+  // A held Enter should never carry across to the second approval.
+  useEffect(() => {
+    if (again) warning.current?.focus();
+  }, [again]);
 
   useEffect(() => {
     setConfirming(undefined);
@@ -47,6 +85,7 @@ export function Bill({ onEditRules, refreshCart, profile, tracked, changing, car
       await work();
     } catch (reason) {
       if (reason instanceof ApiError && reason.code === "SECOND_CONFIRMATION_REQUIRED") {
+        approvalStarted.current = performance.now();
         setConfirming(current => current && { ...current, id: reason.details.confirmation_id, again: true });
       } else {
         setConfirming(undefined);
@@ -69,7 +108,8 @@ export function Bill({ onEditRules, refreshCart, profile, tracked, changing, car
 
   const place = () =>
     attempt(async () => {
-      onPlaced(await api<Order>("/api/orders", "POST", { confirmation_id: confirming!.id }));
+      const order = await api<Order>("/api/orders", "POST", { confirmation_id: confirming!.id });
+      onPlaced(order, cart.items);
       setExpanded(false);
     });
 
@@ -78,10 +118,16 @@ export function Bill({ onEditRules, refreshCart, profile, tracked, changing, car
       <div className="slip">
         {tracked ? <>
           <h2><ReceiptIcon size={24} />Order receipt</h2>
-          <h3>{tracked.restaurant_name}</h3>
-          {tracked.items.map(item => <div key={item.dish_id} className="ordered">
-            <FoodPhoto name={item.name} /><span>{item.quantity} × {item.name}</span>₹{item.line_total}
-          </div>)}
+          <div className="receipt-heading">
+            <h3>{tracked.restaurant_name}</h3>
+            <small>#{tracked.order_id.slice(-6).toUpperCase()}</small>
+          </div>
+          <ul>
+            {tracked.items.map(item => (
+              <BillItem key={item.dish_id} item={item} avoid={profile.allergens}
+                dish={receiptItems?.find(d => d.dish_id === item.dish_id)} />
+            ))}
+          </ul>
           <dl>
             <div><dt>Delivery</dt><dd>Free</dd></div>
             <div className="total"><dt>Total</dt><dd>₹{tracked.total}</dd></div>
@@ -93,7 +139,7 @@ export function Bill({ onEditRules, refreshCart, profile, tracked, changing, car
           </h2>
           <dl className="rules">
             <div><dt>Diet</dt><dd>{readableDiet(profile)}</dd></div>
-            <div><dt>Allergies</dt><dd>{profile.allergens.join(", ").replaceAll("_", " ") || "None listed"}</dd></div>
+            <div><dt>Allergies</dt><dd>{profile.allergens.map(allergenName).join(", ") || "None listed"}</dd></div>
             <div><dt>Budget</dt><dd>₹{profile.budget}</dd></div>
           </dl>
           <small><LockKeyIcon size={16} />You’ll see your bill here and confirm before ordering.</small>
@@ -105,21 +151,17 @@ export function Bill({ onEditRules, refreshCart, profile, tracked, changing, car
   return (
     <>
       {expanded && <button className="bill-backdrop" tabIndex={-1} aria-label="Close cart" onClick={() => setExpanded(false)} />}
-      <aside ref={drawer} className={expanded ? "bill open" : "bill"} aria-label="Your cart">
+      <aside ref={drawer} className={expanded ? "bill open" : "bill"} aria-label="Your cart" data-again={again || undefined}>
         <button className={confirming ? "tab review" : "tab"} onClick={() => setExpanded(!expanded)} aria-expanded={expanded}>
-          <span>{icon} {expanded ? title : `${count} ${count === 1 ? "item" : "items"}, ₹${cart.total}`}</span>
+          <span><Icon size={24} /> {expanded ? title : `${count} ${count === 1 ? "item" : "items"}, ₹${cart.total}`}</span>
           <span>{expanded ? "Hide" : "See cart"} <CaretUpIcon className="caret" size={16} /></span>
         </button>
         <div className={confirming ? "slip confirming" : "slip"}>
-          <h2 aria-live="polite">{icon}{title}</h2>
+          <h2 aria-live="polite"><Icon size={24} />{title}</h2>
           <h3>{cart.restaurant_name}</h3>
           <ul>
             {cart.items.map((item) => (
-              <li key={item.dish_id}>
-                <DishMark type={item.veg_type} />
-                <span className="name">{confirming && item.quantity + " × "}{item.name}
-                  <AllergyNote avoid={profile.allergens} listed={item.allergens} />
-                </span>
+              <BillItem key={item.dish_id} item={item} dish={item} avoid={profile.allergens}>
                 {!confirming && <span className="quantity">
                   <button
                     disabled={changing || busy}
@@ -143,8 +185,7 @@ export function Bill({ onEditRules, refreshCart, profile, tracked, changing, car
                     <PlusIcon size={14} weight="bold" />
                   </button>
                 </span>}
-                <span className="price">₹{item.line_total}</span>
-              </li>
+              </BillItem>
             ))}
           </ul>
           <dl>
@@ -161,28 +202,34 @@ export function Bill({ onEditRules, refreshCart, profile, tracked, changing, car
               <dd>₹{cart.total}</dd>
             </div>
           </dl>
-          {cart.second_confirmation_reasons.length > 0 && (
-            <p className="warning" role="alert">
-              {cart.second_confirmation_reasons.map(reason => reason.startsWith("Total is above the ₹") && cart.total > cart.budget
-                ? `₹${cart.total - cart.budget} over your ₹${cart.budget} budget.`
-                : reason).join(" ")}{!confirming?.again && " Twiggy will ask you twice."}
+          {warningReasons.length > 0 && (
+            <p className="warning" role="alert" ref={warning} tabIndex={-1}>
+              <WarningCircleIcon size={20} />
+              <span>{warningReasons.join(" ")} {nextStep}</span>
             </p>
           )}
           {confirming && <>
             <p className="destination"><strong>Deliver to</strong>{confirming.address}</p>
-            <p>Demo order. No payment or delivery.</p>
+            <p>Demo order. No charge or delivery.</p>
           </>}
-          {confirming ? (
-            <button className="primary" disabled={busy || changing} onClick={place}>
-              {confirming.again ? `Yes, really order for ₹${cart.total}` : `Place order for ₹${cart.total}`}
-            </button>
-          ) : (
-            <button className="primary" disabled={busy || changing} onClick={review}>
-              Check out
+          {!again && (
+            <button key={confirming ? "place" : "review"} className="primary" disabled={busy || changing} onClick={confirming ? place : review}>
+              {confirming ? `${action} ₹${cart.total}` : "Check out"}
             </button>
           )}
-          {confirming && <button className="edit" disabled={busy} onClick={() => setConfirming(undefined)}>Edit cart</button>}
-          <small><LockKeyIcon size={16} />{confirming ? "Cart changes reset approval." : "You’ll always confirm before ordering."}</small>
+          {confirming && (
+            <button className="edit" disabled={busy} onClick={event => {
+              // A second tap on the previous control should leave the review intact.
+              if (again && event.detail && performance.now() - approvalStarted.current < 480) return;
+              setConfirming(undefined);
+            }}>Edit cart</button>
+          )}
+          {again && (
+            <button className="primary" disabled={busy || changing} onClick={place}>
+              Yes, really order for ₹{cart.total}
+            </button>
+          )}
+          {!confirming && <small><LockKeyIcon size={16} />You’ll always confirm before ordering.</small>}
           {problem && (
             <p className="problem" role="alert">
               {problem}

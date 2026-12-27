@@ -4,7 +4,6 @@ import { BrainIcon, SidebarSimpleIcon, PlugsConnectedIcon, PlusIcon, SignOutIcon
 import type { ChatSummary } from "@/lib/chats";
 import type { Profile } from "@/lib/profile";
 import { useDrawer } from "./use-drawer";
-import { readable } from "./api";
 
 const day = new Intl.DateTimeFormat("en-IN", { day: "numeric", month: "short" });
 
@@ -39,7 +38,6 @@ export function PastChats(props: Props) {
   const drawer = useDrawer(open, 80, props.onClose);
   const toggle = props.collapsed ? "Expand sidebar" : "Collapse sidebar";
   const groups = Map.groupBy(chats, (chat) => groupOf(chat.updatedAt));
-  const limits = [readable(profile.diet), ...profile.allergens.map((allergen) => `no ${readable(allergen)}`), `₹${profile.budget}`];
 
   return (
     <>
@@ -87,7 +85,6 @@ export function PastChats(props: Props) {
           <button className="limits" title="Edit your food rules" onClick={props.onProfile} aria-label="Edit your food rules">
             <strong>{profile.name}</strong>
             <SlidersHorizontalIcon size={18} />
-            <span className="sidebar-details">{limits.join(" · ")}</span>
             <span className="sidebar-place">{profile.city}</span>
           </button>
           <button onClick={props.onMemory} title="Food memory" aria-label="Food memory">

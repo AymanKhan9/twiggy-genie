@@ -2,7 +2,7 @@
 
 import { ArrowRightIcon } from "@phosphor-icons/react/ssr";
 import { useState } from "react";
-import { api, messageOf, readable } from "./api";
+import { allergenName, api, messageOf } from "./api";
 
 type Persona = { name: string; diet: string; allergens: string[]; city: string; budget: number };
 
@@ -34,7 +34,7 @@ export function Personas({ personas }: { personas: Record<string, Persona> }) {
               <span>
                 {busy === id
                   ? "Setting the table"
-                  : `${dietNames[persona.diet]}, no ${persona.allergens.map(readable).join(" or ")}. ${persona.city}, ₹${persona.budget}.`}
+                  : `${dietNames[persona.diet]}, no ${persona.allergens.map(allergenName).join(" or ")}. ${persona.city}, ₹${persona.budget}.`}
               </span>
               <ArrowRightIcon size={20} weight="bold" />
             </button>

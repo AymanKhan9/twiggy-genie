@@ -2,7 +2,7 @@
 
 import { useState, type FormEvent } from "react";
 import type { Profile } from "@/lib/profile";
-import { api, messageOf, readable } from "./api";
+import { allergenName, api, messageOf } from "./api";
 
 export type ProfileOptions = { areasByCity: Record<string, string[]>; diets: string[]; allergens: string[] };
 
@@ -58,7 +58,7 @@ export function ProfileForm({ profile, options, onSaved }: { profile?: Profile; 
                 value={allergen}
                 defaultChecked={profile?.allergens.includes(allergen)}
               />
-              <span>{readable(allergen)}</span>
+              <span>{allergenName(allergen)}</span>
             </label>
           ))}
         </div>

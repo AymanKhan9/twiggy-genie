@@ -31,3 +31,6 @@ export const messageOf = (error: unknown) =>
   error instanceof Error ? error.message : "Something went wrong. Please try again.";
 
 export const readable = (value: string) => value.replaceAll("_", " ");
+
+export const allergenName = (value: string) =>
+  ["peanut", "tree_nut", "egg"].includes(value) ? readable(value) + "s" : readable(value);

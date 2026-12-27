@@ -118,6 +118,7 @@ function dishesToOffer(tools: DynamicToolUIPart[]): Dish[] {
 }
 
 type Props = {
+  receipt?: { id: string; items: Cart["items"] };
   pastOffers: boolean;
   unanswered: boolean;
   cart: Cart;
@@ -126,7 +127,7 @@ type Props = {
   changing: boolean;
   message: GenieMessage;
   current: boolean;
-  rules: React.ReactNode;
+  findingDishes: boolean;
   onSay: (text: string) => void;
   onAdd: (dishId: string) => void;
 };
@@ -150,23 +151,25 @@ function Offers({ dishes, cart, allergies, changing, onAdd }: Pick<Props, "cart"
               <span>{dish.restaurant_name}<br />{!variants && dish.eta_minutes + " min · "}Spice {dish.spice_level}/5</span>
               <AllergyNote avoid={allergies} listed={dish.allergens} />
             </div>
-            {options.map((item, index) => {
-              const inCart = cart.items.find(entry => entry.dish_id === item.dish_id);
-              const label = options.every(other => other === item || item.eta_minutes < other.eta_minutes)
-                ? "Fastest"
-                : options.every(other => other === item || item.price < other.price) ? "Lowest price" : "Option " + (index + 1);
-              return (
-                <section key={item.dish_id}>
-                  {variants && <span><b>{label}</b>{item.eta_minutes} min{item.prep_minutes && " · " + item.prep_minutes + " min prep"}</span>}
-                  <button className={inCart ? "added" : undefined} disabled={changing}
-                    onClick={() => onAdd(item.dish_id)}
-                    aria-label={`Add ${item.name} for ₹${item.price}` + (variants ? ", " + item.eta_minutes + " minutes" : "") +
-                      (inCart ? ", " + inCart.quantity + " in cart" : "")}>
-                    {inCart ? <>{inCart.quantity} in cart <PlusIcon size={16} /></> : <>Add ₹{item.price}</>}
-                  </button>
-                </section>
-              );
-            })}
+            <div className="buy">
+              {options.map((item, index) => {
+                const inCart = cart.items.find(entry => entry.dish_id === item.dish_id);
+                const label = options.every(other => other === item || item.eta_minutes < other.eta_minutes)
+                  ? "Faster delivery"
+                  : options.every(other => other === item || item.price < other.price) ? "Lower price" : "Option " + (index + 1);
+                return (
+                  <section key={item.dish_id}>
+                    {variants && <span><b>{label}</b>{item.eta_minutes} min{item.prep_minutes > 0 && <span className="prep"> · {item.prep_minutes} min prep</span>}</span>}
+                    <button className={inCart ? "added" : undefined} disabled={changing}
+                      onClick={() => onAdd(item.dish_id)}
+                      aria-label={`Add ${item.name} for ₹${item.price}` + (variants ? ", " + item.eta_minutes + " minutes" : "") +
+                        (inCart ? ", " + inCart.quantity + " in cart" : "")}>
+                      {inCart ? <>{inCart.quantity} in cart <PlusIcon size={16} /></> : <>Add ₹{item.price}</>}
+                    </button>
+                  </section>
+                );
+              })}
+            </div>
           </li>
         );
       })}
@@ -174,7 +177,7 @@ function Offers({ dishes, cart, allergies, changing, onAdd }: Pick<Props, "cart"
   );
 }
 
-export function Message({ rules, pastOffers, unanswered, cart, allergies, onTrack, changing, message, current, onSay, onAdd }: Props) {
+export function Message({ receipt, pastOffers, unanswered, cart, allergies, onTrack, changing, message, current, findingDishes, onSay, onAdd }: Props) {
   const text = message.parts
     .filter((part) => part.type === "text")
     .map((part) => part.text.replaceAll("**", "").trim())
@@ -223,8 +226,19 @@ export function Message({ rules, pastOffers, unanswered, cart, allergies, onTrac
     <article className="reply">
       {!order && trace}
       {paragraphs}
-      {current && list && rules}
       {list}
+      {findingDishes && !list && <>
+        <p className="working" role="status">Checking the menu…</p>
+        <ul className="offers" aria-hidden>
+          {[0, 1].map(row => (
+            <li key={row} className="dish-placeholder">
+              <span className="food-photo" />
+              <div><strong /><span />{allergies.length > 0 && <small />}</div>
+              <div className="buy"><span /></div>
+            </li>
+          ))}
+        </ul>
+      </>}
       {current && !offers.length && ["DIET_CONFLICT", "ALLERGEN_CONFLICT"].includes(refusal?.code) && (
         <div className="decide"><button onClick={() => onSay("Show dishes that fit my food rules")}>Find another dish</button></div>
       )}
@@ -237,7 +251,8 @@ export function Message({ rules, pastOffers, unanswered, cart, allergies, onTrac
           <button onClick={() => onSay("Something cheaper")}>Cheaper</button>
         </div>
       )}
-      {order && <Tracker onTrack={onTrack} key={last!.data!.order_id} initial={last!.data as Order} />}
+      {order && <Tracker allergies={allergies} onTrack={onTrack} key={last!.data!.order_id} initial={last!.data as Order}
+        receiptItems={receipt && receipt.id === order ? receipt.items : undefined} />}
       {order && trace}
       {info && !tools.length && <details className="tool"><summary><CaretRightIcon size={16} />Reply details</summary>{info}</details>}
     </article>

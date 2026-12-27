@@ -1,8 +1,10 @@
 "use client";
 
-import { CheckCircleIcon } from "@phosphor-icons/react/ssr";
+import { AllergyNote } from "./allergy-note";
+import { DishMark } from "./dish-mark";
+import { FoodPhoto } from "./food-photo";
 import { useEffect, useState } from "react";
-import { api, messageOf, type Order } from "./api";
+import { api, messageOf, type Cart, type Order } from "./api";
 
 const finished = (order: Order) => order.status === "DELIVERED" || order.status === "CANCELLED";
 
@@ -19,7 +21,12 @@ const clock = new Intl.DateTimeFormat("en-IN", {
   timeZone: "Asia/Kolkata", hour: "numeric", minute: "2-digit",
 });
 
-export function Tracker({ initial, onTrack }: { initial: Order; onTrack?: (order: Order) => void }) {
+export function Tracker({ initial, allergies, receiptItems, onTrack }: {
+  allergies: string[];
+  initial: Order;
+  receiptItems?: Cart["items"];
+  onTrack?: (order: Order) => void;
+}) {
   const [order, setOrder] = useState(initial);
   const [problem, setProblem] = useState("");
   const [cancelling, setCancelling] = useState(false);
@@ -41,12 +48,28 @@ export function Tracker({ initial, onTrack }: { initial: Order; onTrack?: (order
 
   return (
     <div className={onTrack ? "tracker latest" : "tracker"}>
-      <h3><CheckCircleIcon size={24} />{done ? updates[order.status] : "Arriving in about " + order.eta_minutes + " min"}<span>₹{order.total}</span></h3>
-      <small>Demo order · No charge or real delivery</small>
-      <p className="order-lines">
-        <strong>{order.restaurant_name}</strong><br />{order.items.map((i) => `${i.quantity} × ${i.name}`).join(", ")}
-        <br />{order.address}
-      </p>
+      <div className="arrival">
+        {order.items[0] && <FoodPhoto name={order.items[0].name} />}
+        <div>
+          <h3>{done ? updates[order.status] : <><small>Arriving in about</small>{order.eta_minutes} min</>}</h3>
+          <strong>{order.restaurant_name}</strong>
+          <small className="order-ref">#{order.order_id.slice(-6).toUpperCase()}</small>
+        </div>
+      </div>
+      <div className="order-lines">
+        {order.items.map(item => {
+          const dish = receiptItems?.find(d => d.dish_id === item.dish_id);
+          return <p key={item.dish_id}>
+            <span>
+              {dish && <DishMark type={dish.veg_type} />}{item.quantity} × {item.name}
+              {dish && <AllergyNote avoid={allergies} listed={dish.allergens} />}
+            </span>
+            <strong>₹{item.line_total}</strong>
+          </p>;
+        })}
+        <small>{order.address} · Free delivery</small>
+        <p className="receipt-total">Total<strong>₹{order.total}</strong></p>
+      </div>
       <ol>
         {(Object.keys(updates) as Order["status"][]).map(status => {
           const stage = order.timeline.find(item => item.status === status);
@@ -59,11 +82,14 @@ export function Tracker({ initial, onTrack }: { initial: Order; onTrack?: (order
           );
         })}
       </ol>
-      {(order.status === "PLACED" || order.status === "ACCEPTED") && (
-        <button disabled={cancelling} onClick={cancel}>
-          Cancel order
-        </button>
-      )}
+      <div className="tracking-actions">
+        <small>Demo order. <span>No charge or delivery.</span></small>
+        {(order.status === "PLACED" || order.status === "ACCEPTED") && (
+          <button disabled={cancelling} onClick={cancel}>
+            Cancel order
+          </button>
+        )}
+      </div>
       {problem && (
         <p className="problem" role="alert">
           {problem}
